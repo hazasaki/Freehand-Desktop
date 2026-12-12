@@ -111,8 +111,46 @@ if '/media.js' not in index:
     app=edit(app, 'only images and text files go with a message here.', 'this format is not supported here.')
     app=edit(app, '  if (view.sending) return;                           // prevent duplicate turns', '  if (view.sending || preparingMedia) return;         // prevent duplicate turns')
     index=edit(index, 'Add images or files (or paste, or drop them here)', 'Add video, audio, images or text (or drop files here)')
+# Desktop provides native toasts; explicit preferences (including Off) win over its default.
+if '/usage.js' not in index:
+    index=edit(index, '</head>', '<link rel="stylesheet" href="/usage.css">\n</head>')
+    index=edit(index, '</body>', '<script src="/usage.js"></script>\n</body>')
+    app=edit(app, 'function paintService() {', 'function paintService() {\n  window.paintComposerUsage?.();')
+    app=edit(app, '/* the name stays; a ring that cannot be read is not drawn */',
+        'if (name === serviceLimits.name) { serviceLimits.item = null; serviceLimits.at = Date.now(); paintService(); }')
+    app=edit(app, 'function ended(id, title, body) {', '''function notifyReady(value) {
+  return value === "system" || (value == null && Boolean(desktop?.notify));
+}
+function ended(id, title, body) {''')
+    app=edit(app, 'if (view.notify !== "system") return;', 'if (!notifyReady(view.notify)) return;')
+    app=edit(app, '    if (id !== view.session) {\n      toast(`“${title || "a session"}” is done`',
+        '    if (id === view.session && desktop?.notify && body === "The model is done.") toast("Reply ready", null, "done");\n    if (id !== view.session) {\n      toast(`“${title || "a session"}” is done`')
+    app=edit(app, 'toggle(v.notify === "system", async (on) => {','toggle(notifyReady(v.notify), async (on) => {')
+    app=edit(app, '} else if (v.notify === "system") set("notify", null);',
+        '} else if (!web) set("notify", "off"); else if (v.notify === "system") set("notify", null);')
+
+# Under WSL, npm's Windows shell shim tries to load a non-existent Linux package.
+limits=(root/'limits.py').read_text()
+if 'codex-win32-x64' not in limits:
+    limits=edit(limits, '    found = shutil.which("codex")\n    if found:\n        return found', '''    found = shutil.which("codex")
+    if found:
+        folder = Path(found).parent
+        if folder.parts[:2] == ("/", "mnt") and folder.name.lower() == "npm":
+            binary = folder / "node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe"
+            if binary.is_file() and os.access(binary, os.X_OK):
+                return str(binary)
+        return found''')
+    compile(limits,'limits.py','exec')
+# Tool invocations follow a completed model request. Send only the new token count.
+control=(root/'control.py').read_text()
+if '"type": "tool_start", "context_tokens":' not in control:
+    control=edit(control, '{"type": "tool_start", "name": data["name"]',
+        '{"type": "tool_start", "context_tokens": self.agent.meta.get("last_context_tokens"), "name": data["name"]')
+    compile(control,'control.py','exec')
+if 'Number.isFinite(ev.context_tokens)' not in app:
+    app=edit(app, '    case "tool_start":', '    case "tool_start":\n      if (!view.replaying && view.state && Number.isFinite(ev.context_tokens)) {\n        view.state.context_tokens = ev.context_tokens;\n        window.paintComposerUsage?.();\n      }')
 compile(server,'server.py','exec')
-changes={'server.py':server,'web/app.js':app,'web/index.html':index,'web/panels.js':panels}
+changes={'control.py':control,'limits.py':limits,'server.py':server,'web/app.js':app,'web/index.html':index,'web/panels.js':panels}
 wb=(root/'workbench.py').read_text()
 ui=(root/'web/workbench.js').read_text()
 jjbin=shutil.which('jj')
@@ -147,7 +185,7 @@ if 'summary?.jj' not in panels:
     if (vcsTab) vcsTab.textContent = summary?.jj ? 'Jujutsu' : 'Git';''')
     panels=edit(panels,'git: Boolean(summary?.repo)', 'git: Boolean(summary?.jj || summary?.repo)')
 changes.update({'workbench.py':wb, 'web/workbench.js':ui, 'web/panels.js':panels})
-for name in ['swarm.js','swarm.css','media.js']:
+for name in ['swarm.js','swarm.css','media.js','usage.js','usage.css']:
     path=root/'web'/name
     if path.exists() and name=='swarm.js' and 'window.freehandSwarm' not in path.read_text():raise SystemExit('Conflicting installed swarm.js')
     changes['web/'+name]=(HERE/name).read_text()

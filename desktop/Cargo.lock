@@ -534,6 +534,7 @@ dependencies = [
  "rfd",
  "serde_json",
  "tao",
+ "windows",
  "winresource",
  "wry",
 ]

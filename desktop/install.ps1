@@ -18,6 +18,11 @@ if (Test-Path -LiteralPath $exe) {
 }
 Copy-Item -LiteralPath $Binary -Destination $exe -Force
 if ((Get-FileHash $Binary).Hash -ne (Get-FileHash $exe).Hash) { throw 'Installed file differs from build.' }
+$appId = 'HKCU:\Software\Classes\AppUserModelId\Freehand.Desktop'
+Copy-Item -LiteralPath "$PSScriptRoot\assets\favicon.png" -Destination "$homeDir\freehand.png" -Force
+New-Item -Path $appId -Force | Out-Null
+Set-ItemProperty $appId DisplayName 'Freehand Desktop'
+Set-ItemProperty $appId IconUri "$homeDir\freehand.png"
 foreach ($dir in $links) {
     $target = Join-Path $dir 'Freehand Desktop.lnk'
     $shortcut = $shell.CreateShortcut($target)

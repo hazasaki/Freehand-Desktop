@@ -1,0 +1,15 @@
+.fh-usage { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0 8px;
+  margin-top:5px; font-size:12px; font-variant-numeric:tabular-nums; color:var(--muted); }
+.fh-usage button { display:flex; align-items:center; flex-wrap:wrap; gap:7px; min-height:28px; padding:3px 6px;
+  color:inherit; font:inherit; border-radius:7px; }
+.fh-usage button:not(:disabled):hover { background:var(--hover); color:var(--ink); }
+.fh-usage button:focus-visible { outline:2px solid var(--violet); }
+.fh-usage b { font-weight:600; color:var(--soft); }
+.fh-usage .fh-share { color:var(--violet); font-weight:600; }
+.fh-track { display:block; width:clamp(56px,8vw,104px); height:6px; background:var(--fill-strong); border-radius:6px; }
+.fh-track > span { display:block; height:100%; background:var(--spectrum); border-radius:inherit; }
+.fh-usage .fh-low { color:var(--red); }
+.fh-limit { white-space:nowrap; }
+.fh-limit + .fh-limit { border-left:1px solid var(--hair); padding-left:7px; }
+.fh-usage + #hint { padding-top:0; min-height:18px; }
+@media (prefers-reduced-motion:no-preference) { .fh-track > span { transition:width .25s ease-out; } }

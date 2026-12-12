@@ -139,12 +139,19 @@ Section Install
   DetailPrint "4/4  Installing Windows app and shortcuts..."
   SetOutPath "$INSTDIR"
   File ${APP} LICENSE LICENSE.FreeHand
+  File /oname=freehand.png desktop\assets\favicon.png
   ClearErrors
   CreateShortCut "$DESKTOP\${LINK}.lnk" "$INSTDIR\${APP}"
   CreateShortCut "$SMPROGRAMS\${LINK}.lnk" "$INSTDIR\${APP}"
+!ifndef SMOKE
+  SetRegView 64
+  WriteRegStr HKCU "Software\Classes\AppUserModelId\Freehand.Desktop" "DisplayName" "Freehand Desktop"
+  WriteRegStr HKCU "Software\Classes\AppUserModelId\Freehand.Desktop" "IconUri" "$INSTDIR\freehand.png"
+  SetRegView 32
+!endif
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Freehand Desktop"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.7.1-rc.1"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.7.1-rc.2"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\${APP}"
   WriteRegStr HKCU "${KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   ${If} ${Errors}
@@ -160,10 +167,15 @@ Section Uninstall
   ${EndIf}
   Delete "$DESKTOP\${LINK}.lnk"
   Delete "$SMPROGRAMS\${LINK}.lnk"
+  Delete "$INSTDIR\freehand.png"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\LICENSE.FreeHand"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKCU "${KEY}"
+!ifndef SMOKE
+  SetRegView 64
+  DeleteRegKey HKCU "Software\Classes\AppUserModelId\Freehand.Desktop"
+!endif
   DetailPrint "Ubuntu, Linux runtime, conversations and projects were kept."
 SectionEnd

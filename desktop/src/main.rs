@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod notify;
 use std::{
     env,
     os::windows::process::CommandExt,
@@ -84,14 +85,15 @@ fn local_page(url: &str, origin: &str) -> bool {
     url.strip_prefix(origin)
         .is_some_and(|path| path == "/" || path.starts_with("/#"))
 }
+fn valid_session(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 100
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
 fn session_url(origin: &str, session: Option<String>) -> String {
-    match session.filter(|id| {
-        !id.is_empty()
-            && id.len() <= 100
-            && id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-    }) {
+    match session.filter(|id| valid_session(id)) {
         Some(id) => format!("{origin}/#{id}"),
         None => format!("{origin}/"),
     }
@@ -118,6 +120,8 @@ enum UiEvent {
     Folder,
     Focus,
     Attention,
+    Notice(String, bool),
+    OpenSession(String),
 }
 fn run() -> Result<(), &'static str> {
     let host = Host::launch()?;
@@ -139,6 +143,8 @@ fn run() -> Result<(), &'static str> {
         .map_err(|_| "Windows không thể tạo cửa sổ.")?;
     let mut context = WebContext::new(Some(profile));
     let proxy = event_loop.create_proxy();
+    let activation = event_loop.create_proxy();
+    let mut recent = std::collections::VecDeque::new();
     let origin = host.origin.clone();
     let allowed = origin.clone();
     let web = WebViewBuilder::new_with_web_context(&mut context)
@@ -159,7 +165,10 @@ fn run() -> Result<(), &'static str> {
                 "pickFolder" => UiEvent::Folder,
                 "attention" => UiEvent::Attention,
                 "focus" => UiEvent::Focus,
-                _ => return,
+                body => match notify::parse(body) {
+                    Some(e) => e,
+                    None => return,
+                },
             };
             let _ = proxy.send_event(event);
         })
@@ -181,6 +190,27 @@ fn run() -> Result<(), &'static str> {
             }
             Event::UserEvent(UiEvent::Attention) => {
                 window.request_user_attention(Some(UserAttentionType::Informational))
+            }
+            Event::UserEvent(UiEvent::Notice(id, done)) => {
+                match notify::show(id, done, activation.clone()) {
+                    Ok(Some(note)) => {
+                        if recent.len() >= 32 {
+                            recent.pop_front();
+                        }
+                        recent.push_back(note);
+                    }
+                    _ => {
+                        let _ = web.evaluate_script("window.onFreehandNoticeUnavailable?.()");
+                    }
+                }
+            }
+            Event::UserEvent(UiEvent::OpenSession(id)) => {
+                window.set_minimized(false);
+                window.set_focus();
+                let _ = web.evaluate_script(&format!(
+                    "window.onFreehandSession?.({})",
+                    serde_json::json!(id)
+                ));
             }
             Event::UserEvent(UiEvent::Folder) => {
                 let selected = rfd::FileDialog::new()

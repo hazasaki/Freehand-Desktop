@@ -3,7 +3,8 @@
   if (window.top !== window || location.origin !== HOST || location.pathname !== '/') return;
   localStorage.removeItem('freehandAuthToken');
   sessionStorage.setItem('freehandAuthToken', AUTH);
-  let folder;
+  let folder, command;
+  window.onFreehandSession = id => command?.("session", id);
   window.freehandDesktop = Object.freeze({
     platform: 'win32',
     pickFolder: () => new Promise(resolve => {
@@ -11,6 +12,10 @@
       folder = resolve;
       window.ipc.postMessage('pickFolder');
     }),
+    onCommand: listener => { command = listener; },
+    notify: (_title, _body, session, options) => {
+      window.ipc.postMessage(JSON.stringify({ session, done: options.ok }));
+    },
     focus: () => window.ipc.postMessage('focus'),
     attention: () => window.ipc.postMessage('attention')
   });
