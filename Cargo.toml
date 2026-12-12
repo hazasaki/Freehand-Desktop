@@ -2,7 +2,7 @@
 license = "MIT"
 repository = "https://github.com/hazasaki/Freehand-Desktop"
 name = "freehand-tree"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Run a tree of Freehand tasks in separate Jujutsu workspaces or Git worktrees"

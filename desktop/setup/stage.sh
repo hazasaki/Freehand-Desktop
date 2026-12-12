@@ -18,6 +18,9 @@ trap 'rm -rf -- "$check"' EXIT
 uv venv --no-config -q --python /usr/bin/python3 "$check/py"
 uv pip sync --no-config --require-hashes --only-binary :all: --python "$check/py/bin/python" --default-index https://pypi.org/simple "$out/requirements.txt" -q
 HOME=$check PATH="$check/py/bin:$out:$PATH" python3 -B "$out/integration/install.py"
+HOME=$check "$check/py/bin/python" -I tests/time_machine.py
+HOME=$check "$check/py/bin/python" -I tests/media_web.py
+HOME=$check "$check/py/bin/python" -I tests/model_usage.py
 "$check/py/bin/python" -I - <<'PY' >"$out/integration/js.sha256.json"
 from pathlib import Path
 import hashlib, json, freehand
@@ -26,13 +29,15 @@ print(json.dumps({'web/' + p.name: hashlib.sha256(p.read_bytes()).hexdigest() fo
 PY
 (
   cd "$out/desktop"
-  target=${WINDOWS_TARGET:-target}
+  target=$(realpath -m "${WINDOWS_TARGET:-target}")
+  win_target=$(wslpath -w "$target")
   userprofile=$(cmd.exe /d /c 'echo %USERPROFILE%' | tr -d '\r')
   export CARGO_ENCODED_RUSTFLAGS='-Ctarget-feature=+crt-static'$'\x1f'"--remap-path-prefix=$userprofile=C:\builder"
   export WSLENV="CARGO_ENCODED_RUSTFLAGS/w${WSLENV:+:$WSLENV}"
-  cargo.exe test --release --locked --target-dir "$target"
-  cargo.exe build --release --locked --target-dir "$target"
+  cargo.exe test --release --locked --target-dir "$win_target"
+  cargo.exe build --release --locked --target-dir "$win_target"
   cp "$target/release/freehand-desktop.exe" ../
+  cmp "$target/release/freehand-desktop.exe" ../freehand-desktop.exe
   if objdump -p ../freehand-desktop.exe | grep -i 'DLL Name: VCRUNTIME'; then
     echo 'Unexpected dynamic MSVC dependency.' >&2; exit 1
   fi

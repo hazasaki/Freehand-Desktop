@@ -41,7 +41,17 @@ jj --version
 python -B integration/install.py
 freehand-tree plan examples/tasks
 skill="$HOME/.freehand/skills/swarm/SKILL.md"
-if [[ ! -e $skill && ! -L $skill ]]; then install -m600 SKILL.md "$skill"; fi
+# Replace only a known, unmodified bundled skill. Never follow an existing symlink.
+if [[ ! -L $skill ]]; then
+    if [[ ! -e $skill ]]; then
+        install -m600 SKILL.md "$skill"
+    elif [[ -f $skill && $(sha256sum < "$skill" | cut -d' ' -f1) == 1b7de6771867c167fe9fd829d46049b6e411dc53fc88201df59173644ab2e83d ]]; then
+        cp "$skill" "$release/swarm-skill.previous"
+        next=$(mktemp "${skill}.XXXXXXXX")
+        install -m600 SKILL.md "$next"
+        mv -T "$next" "$skill"
+    fi
+fi
 ln -s "$release" "$release.next"
 mv -Tf "$release.next" "$base/current"
 echo 'Freehand Desktop backend ready.'

@@ -143,7 +143,7 @@ impl Board {
             let get=|name:&str|crate::native::read::<serde_json::Value>(&dir.join(name),4096).ok().flatten();
             json!({"task":t.name,"id":handle(&t.name),"parent":t.parent.map(|n|handle(&tasks[n].name)),
                 "status":status,"detail":state.trim().split_once(' ').map(|(_,v)|v.chars().take(320).collect::<String>()),
-                "brief":t.prompt.chars().take(800).collect::<String>(),"route":t.route,"usage":get("usage.json"),
+                "brief":t.prompt.chars().take(800).collect::<String>(),"route":t.route,"inputs":t.inputs,"dependencies":t.dependencies().map(|p|&tasks[p].name).collect::<Vec<_>>(),"usage":get("usage.json"),
                 "started":get("started"),"ended":get("ended"),"reused":dir.join("reused").exists()})
         }).collect();
         let id = self.run.file_name().unwrap_or_default().to_string_lossy();

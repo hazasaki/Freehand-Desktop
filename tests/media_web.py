@@ -57,6 +57,12 @@ with tempfile.TemporaryDirectory() as tmp:
         stored = Path(result['path'])
         assert stored.parent==first/'media' and stored.read_bytes()==blob
         assert stored.stat().st_mode & 0o077 == 0
+        listing=f'/api/sessions/{first.name}/artifacts'
+        request('GET',listing,403)
+        assert not json.loads(request('GET',listing.replace(first.name,second.name),200,headers=auth))['files']
+        (stored.parent/('c'*32+'.mp4')).symlink_to(stored)
+        item,=json.loads(request('GET',listing,200,headers=auth))['files']
+        assert item['path']==str(stored) and item['bytes']==len(blob)
         url = prefix+result['filename']
         request('GET',url,403)
         request('GET',url.replace(first.name,second.name),404,headers=auth)

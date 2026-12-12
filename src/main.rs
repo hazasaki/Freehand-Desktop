@@ -7,6 +7,7 @@ mod lifecycle;
 mod mail;
 mod policy;
 mod recovery;
+mod router;
 use recovery::Plan;
 mod media;
 mod native;
@@ -46,6 +47,33 @@ impl Slot {
         fs::write(self.dir.join("status.tmp"), format!("{text}\n"))?;
         fs::rename(self.dir.join("status.tmp"), self.dir.join("status"))
     }
+}
+
+fn prepare(
+    task: &Task,
+    tasks: &[Task],
+    states: &[State],
+    root: &str,
+    slot: &Slot,
+) -> io::Result<Option<String>> {
+    let mut base = root;
+    for p in task.dependencies() {
+        match &states[p] {
+            State::Failed | State::Blocked => {
+                return Err(io::Error::other(if task.parent == Some(p) {
+                    "parent did not succeed"
+                } else {
+                    "dependency did not succeed"
+                }));
+            }
+            State::Done(oid) => base = oid,
+            _ => return Ok(None),
+        }
+    }
+    if task.name == "verifier" || !task.after.is_empty() {
+        return verify::integrate(tasks, states, root, slot, task).map(Some);
+    }
+    Ok(Some(base.to_owned()))
 }
 
 fn schedule(
@@ -92,30 +120,16 @@ fn schedule(
                 {
                     continue;
                 }
-                let base = match task.parent.map(|p| &states[p]) {
-                    None => root.to_owned(),
-                    Some(State::Done(oid)) => oid.clone(),
-                    Some(State::Failed | State::Blocked) => {
-                        slots[i].status("blocked: parent did not succeed")?;
-                        eprintln!("blocked {}", task.name);
+                let slot = &slots[i];
+                let base = match prepare(task, tasks, &states, root, slot) {
+                    Ok(Some(oid)) => oid,
+                    Ok(None) => continue,
+                    Err(e) => {
+                        slot.status(&format!("blocked: {e}"))?;
+                        eprintln!("blocked {}: {e}", task.name);
                         states[i] = State::Blocked;
                         continue;
                     }
-                    _ => continue,
-                };
-                let slot = &slots[i];
-                let base = if task.name == "verifier" {
-                    match verify::integrate(tasks, &states, root, slot) {
-                        Ok(oid) => oid,
-                        Err(e) => {
-                            slot.status(&format!("blocked: {e}"))?;
-                            eprintln!("blocked verifier: {e}");
-                            states[i] = State::Blocked;
-                            continue;
-                        }
-                    }
-                } else {
-                    base
                 };
                 slot.status("running")?;
                 states[i] = State::Running;
@@ -338,11 +352,31 @@ fn cli() -> io::Result<bool> {
         "HEAD"
     };
     for task in &tasks {
+        let deps = task
+            .dependencies()
+            .map(|p| tasks[p].name.as_str())
+            .collect::<Vec<_>>();
         println!(
             "{} -> {}",
-            task.parent.map_or(base, |p| tasks[p].name.as_str()),
+            if deps.is_empty() {
+                base.to_owned()
+            } else {
+                deps.join(" + ")
+            },
             task.name
         );
+        if task.route.model.is_some() || task.inputs.len() > 1 {
+            eprintln!(
+                "{}: {:?} / {} / {}",
+                task.name,
+                task.inputs,
+                task.route
+                    .model
+                    .as_deref()
+                    .unwrap_or("default (unverified)"),
+                task.route.effort.as_deref().unwrap_or("default")
+            );
+        }
     }
     Ok(true)
 }

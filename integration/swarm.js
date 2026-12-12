@@ -149,6 +149,8 @@
         const card=box('sw-member',box('sw-row',avatar(m.id),name,state));
         const detail=node('p',m.brief);card.append(detail);
         const stats=[m.usage?.model||m.route.model||'Default model',m.route.effort||'Default effort'];
+        if(m.inputs?.length) stats.push(m.inputs.join(' + '));
+        if(m.dependencies?.length)card.append(node('small','After '+m.dependencies.map(n=>'@'+n).join(' + ')));
         if(m.started&&m.ended)stats.push(duration(Math.max(0,m.ended-m.started)));
         if(m.usage?.tokens)stats.push(`${fmt(m.usage.tokens)} tokens`);
         if(m.usage?.cost)stats.push(money(m.usage.cost));
@@ -201,6 +203,43 @@
       const caps=node('form',undefined,'sw-group'),fields={};
       function limit(k,text,max){const n=node('input');n.type='number';n.min=0;n.max=max;n.step=1;n.required=true;n.value=policy[k]||0;fields[k]=n;return label(text,n);}
       const light=routeFields('Light ',policy.light), deep=routeFields('Deep ',policy.deep);
+      const pool=structuredClone(policy.models||[]), profiles=box('sw-presets'), pick=node('input');
+      pick.setAttribute('list',models.id);pick.placeholder='Select or enter model ID';pick.maxLength=160;
+      const hint=node('small','Use the catalog to suggest inputs, then confirm your provider supports them.');
+      const modes=['image','audio','video'].map(kind=>{
+        const b=button(kind,()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true'));
+        b.setAttribute('aria-pressed',false); return b;
+      });
+      function listProfiles(){
+        profiles.replaceChildren();
+        pool.forEach(({model,inputs},i)=>{
+          const remove=button('Remove',()=>{pool.splice(i,1);listProfiles();});
+          remove.setAttribute('aria-label',`Remove ${model}`);
+          const line=box('sw-actions',node('span',`${i+1}. ${model} · ${inputs.join(' + ')}`));
+          if(i)line.append(button('Move up',()=>{pool.splice(i-1,0,...pool.splice(i,1));listProfiles();}));
+          line.append(remove);profiles.append(line);
+        });
+      }
+      listProfiles();
+      const suggest=button('Look up inputs',async()=>{
+        const model=pick.value.trim();if(!model)return;
+        try{
+          const {inputs}=await api('/api/model-inputs',{model});
+          if(pick.value.trim()!==model)return;
+          modes.forEach(b=>b.setAttribute('aria-pressed',inputs.includes(b.textContent)));
+          hint.textContent=inputs.length?`Catalog: ${inputs.join(', ')}. Check your provider before saving.`:'No catalog entry. Select only confirmed inputs.';
+        }catch(err){hint.textContent=err.message;}
+      });
+      pick.oninput=()=>{modes.forEach(b=>b.setAttribute('aria-pressed',false));hint.textContent='Text is required for all workers.';};
+      const add=button('Add model',()=>{
+        const model=pick.value.trim();
+        if(!model||pool.some(p=>p.model===model)||pool.length>=12){hint.textContent='Enter a unique model ID (12 maximum).';return;}
+        pool.push({model,inputs:['text',...modes.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.textContent)]});
+        pick.value='';pick.oninput();listProfiles();hint.textContent='Save run policy to apply changes.';
+      });
+      caps.append(node('strong','Smart router'),node('small','First compatible model wins. Compatible role defaults take priority. Incompatible pinned tasks stop. Empty list keeps the default routing.'),
+        profiles,label('Approved model',pick),box('sw-modes',node('span','text'),...modes),box('sw-actions',suggest,add),hint,
+        node('small','Input paths are local. Routing does not upload files or guarantee native decoding.'));
       const submit=node('button','Save run policy','sw-solid');submit.type='submit';
       caps.append(node('strong','Run limits'),node('small','Zero disables a limit. Paused workers still use a slot and wall time.'),
         box('sw-fields',limit('slots','Slot cap · 16 max',16),limit('seconds','Seconds / worker',86400)),
@@ -208,7 +247,7 @@
         node('small','Usage is checked between workers. Active calls can exceed the limit. Each repair starts a new fixer and verifier after FAIL.'),
         node('strong','Role defaults'),node('small','Light: docs, lint, smoke, format, summary. Deep: core, architect, review, repair, verifier.'),light.row,deep.row,submit);
       caps.onsubmit=e=>{e.preventDefault();const values=Object.fromEntries(Object.entries(fields).map(([k,n])=>[k,n.valueAsNumber]));
-        save({op:'policy',policy:{...values,light:light.value(),deep:deep.value()}},submit,'Run policy saved for this chat.');};
+        save({op:'policy',policy:{...values,models:pool,light:light.value(),deep:deep.value()}},submit,'Run policy saved for this chat.');};
       content.append(form,caps);
     }
     function draw(){

@@ -189,6 +189,33 @@ if '"type": "tool_start", "context_tokens":' not in control:
     compile(control,'control.py','exec')
 if 'Number.isFinite(ev.context_tokens)' not in app:
     app=edit(app, '    case "tool_start":', '    case "tool_start":\n      if (!view.replaying && view.state && Number.isFinite(ev.context_tokens)) {\n        view.state.context_tokens = ev.context_tokens;\n        window.paintComposerUsage?.();\n      }')
+if '/studio.js' not in index:
+    index=edit(index,'</body>','<script src="/studio.js"></script>\n</body>')
+    panels=edit(panels,'["swarm", "Swarm", "Swarm"]', '["swarm", "Swarm", "Swarm"], ["studio", "Studio", "Studio"]')
+    panels=edit(panels,'    if (key === "swarm")', '    if (key === "studio") return window.freehandStudio();\n    if (key === "swarm")')
+    panels=edit(panels,'{ swarm: Boolean(sid)', '{ studio: Boolean(sid), swarm: Boolean(sid)')
+if '"model-inputs"' not in server:
+    mark='        if parts == ["api", "model-icons"]:'
+    server=edit(server,mark,'''        if parts == ["api", "model-inputs"]:
+            from . import modelmetadata
+            model = data.get("model")
+            if not isinstance(model, str) or not 0 < len(model) <= 160:
+                raise ApiError(400, "Invalid model ID")
+            return {"inputs": modelmetadata.lookup(model).get("input_modalities", [])}
+'''+mark)
+    mark='        if parts == ["api", "ticket"]:'
+    server=edit(server,mark,'''        if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "artifacts":
+            root = hub.controller(parts[2]).dir / "media"
+            files = []
+            if root.is_dir() and not root.is_symlink():
+                for path in root.iterdir():
+                    if (re.fullmatch(r"[a-f0-9]{32}[.][a-z0-9]{2,4}", path.name)
+                            and path.suffix[1:] in MEDIA_TYPES and not path.is_symlink() and path.is_file()):
+                        stat = path.stat()
+                        files.append({"path":str(path), "bytes":stat.st_size, "mtime":stat.st_mtime})
+            self.json({"files":sorted(files,key=lambda f:f["mtime"],reverse=True)[:500]})
+            return
+'''+mark)
 compile(server,'server.py','exec')
 changes={'control.py':control,'limits.py':limits,'server.py':server,'web/app.js':app,'web/index.html':index,'web/panels.js':panels}
 wb=(root/'workbench.py').read_text()
@@ -253,8 +280,30 @@ if 'fh-model-header' not in ui:
     ui=replace_section(ui,'        const models = new Map();\n        for (const s of found)', '      };\n      // asked apart', (HERE/'model_breakdown.js.inc').read_text())
     ui=replace_section(ui,'        text(tr("A conversation counts in the period','    },\n    async trash(body)', '''        text("Calls are grouped by their recorded model and date. A conversation can use more than one model.", "lede fine-print"));
 '''+(HERE/'model_usage.js.inc').read_text())
-changes.update({'workbench.py':wb, 'web/workbench.js':ui, 'web/panels.js':panels})
-for name in ['swarm.js','swarm.css','media.js','usage.js','usage.css']:
+# Replace only our own delimited jj block when upgrading a previously patched 0.1.5.
+start=wb.index('# freehand-tree: jj workspaces'); end=wb.index('def git_root(cwd:',start)
+wb=wb[:start]+(HERE/'jj_workbench.py.inc').read_text().replace('JJ_BINARY',repr(jjbin))+wb[end:]
+wb=wb.replace('return jj_panel(cwd, root) if root', 'return jj_panel(cwd, root, data.get("operation")) if root')
+start=ui.index('      if (data.jj) {',ui.index('    async git(body, sid)'))
+end=ui.index('      const content = el("div", "git-content"), tabs',start)
+ui=ui[:start]+(HERE/'jj_panel.js.inc').read_text()+ui[end:]
+if 'desktop?.togglePet' not in ui:
+    mark='      if (desktop?.checkUpdates) help.push('
+    ui=edit(ui,mark,'''      if (desktop?.togglePet) {
+        const pet=button('',()=>{ desktop.togglePet(); sync(); });
+        const auto=button('',()=>{ desktop.toggleUpdates(); sync(); });
+        const sync=()=>{
+          pet.textContent=desktop.petEnabled()?'Hide companion':'Show companion';
+          auto.textContent=desktop.autoUpdates()?'Disable automatic checks':'Enable automatic checks';
+        };
+        sync();
+        help.push(card('Desktop companion','Click the floating Freehand icon to return to chat. Right-click to pause movement.',pet));
+        help.push(card('Desktop releases','Check GitHub for stable releases at startup. Installation always requires confirmation.',auto));
+      }
+'''+mark)
+compile(wb,'workbench.py','exec')
+changes.update({'workbench.py' :wb, 'web/workbench.js':ui, 'web/panels.js':panels})
+for name in ['studio.js','swarm.js','swarm.css','media.js','usage.js','usage.css']:
     path=root/'web'/name
     if path.exists() and name=='swarm.js' and 'window.freehandSwarm' not in path.read_text():raise SystemExit('Conflicting installed swarm.js')
     changes['web/'+name]=(HERE/name).read_text()

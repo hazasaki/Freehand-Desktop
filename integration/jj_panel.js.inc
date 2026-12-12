@@ -12,6 +12,28 @@
         const views = {'Snapshot':data.status, 'Diff':data.patch, 'Log':data.log, 'Workspaces':data.spaces};
         tools.classList.add('wb-tabs');
         for (const [label,value] of Object.entries(views)) tools.append(button(label,()=>show(label,value)));
+        const machine = button('Time Machine',()=>{
+          for (const tab of tools.children) tab.classList.toggle('on',tab===machine);
+          const list = el('div','fh-history');
+          content.replaceChildren(text('Compare a recorded snapshot with @. Recovery creates a separate workspace.'),list);
+          for(const item of data.history){
+            const detail=el('div');
+            list.append(button(`${new Date(item.when).toLocaleString()} · ${item.label}`,async()=>{
+              if(!detail.isConnected || view.session!==sid)return;
+              if(detail.childNodes.length){detail.replaceChildren();return;}
+              const {target,patch}=await request('git',{operation:item.id},sid);
+              if(!detail.isConnected || view.session!==sid)return;
+              detail.append(el('code','',target.slice(0,12)),el('pre','git-patch diff',patch||'Identical files.'));
+              if(data.canEdit)detail.append(button('Recover a copy…',async()=>{
+                if(!await confirmDialog('Recover this snapshot?',`Create a new workspace beside ${data.root} at ${target.slice(0,12)}. Your current files will not be replaced.`, 'Recover copy'))return;
+                if(!detail.isConnected || view.session!==sid)return;
+                const result=await post('git',{action:'jj-recover',confirm:true,operation:item.id,target},sid);
+                detail.replaceChildren(text('Recovered workspace'),el('code','',result.path),button('Copy path',()=>copy(result.path)));
+              }));
+            }),detail);
+          }
+        });
+        tools.append(machine);
         const head = row(el('b','', 'Jujutsu'), el('code','', '@ ' + data.revision.slice(0,12)));
         head.classList.add('git-heading');
         if (data.canEdit) {

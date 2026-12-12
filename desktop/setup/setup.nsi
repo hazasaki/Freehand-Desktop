@@ -151,7 +151,7 @@ Section Install
 !endif
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "Freehand Desktop"
-  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.7.1-rc.2"
+  WriteRegStr HKCU "${KEY}" "DisplayVersion" "0.8.0"
   WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\${APP}"
   WriteRegStr HKCU "${KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   ${If} ${Errors}

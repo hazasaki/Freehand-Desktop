@@ -1,3 +1,5 @@
+use crate::router::Input;
+use std::collections::BTreeSet;
 use std::{fs, io, io::Read, path::Path};
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -6,6 +8,29 @@ pub struct Task {
     pub route: crate::native::Route,
     pub parent: Option<usize>,
     pub prompt: String,
+    #[serde(default)]
+    pub after: Vec<usize>,
+    #[serde(default)]
+    pub required: BTreeSet<Input>,
+    #[serde(default)]
+    pub inputs: BTreeSet<Input>,
+    #[serde(default)]
+    pub requested: Option<crate::native::Route>,
+}
+impl Task {
+    pub fn dependencies(&self) -> impl Iterator<Item = usize> + '_ {
+        self.parent.into_iter().chain(self.after.iter().copied())
+    }
+}
+#[derive(Default, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Worker {
+    model: Option<String>,
+    effort: Option<String>,
+    #[serde(default)]
+    inputs: BTreeSet<Input>,
+    #[serde(default)]
+    after: BTreeSet<String>,
 }
 
 pub fn load(root: &Path) -> io::Result<Vec<Task>> {
@@ -16,7 +41,52 @@ pub fn load(root: &Path) -> io::Result<Vec<Task>> {
             "empty plan: expected directories containing task.md",
         ));
     }
-    Ok(tasks)
+    // A stable topological order keeps retries and the nested-plan contract simple.
+    let mut sorted: Vec<Task> = Vec::new();
+    let mut pending = Vec::new();
+    for t in &tasks {
+        let cfg: Worker =
+            crate::native::read(&root.join(&t.name).join("worker.json"), 4096)?.unwrap_or_default();
+        let mut deps = cfg.after;
+        if let Some(p) = t.parent {
+            deps.insert(tasks[p].name.clone());
+        }
+        if deps.iter().any(|d| {
+            !tasks.iter().any(|x| x.name == *d)
+                || (d.split('/').next() == Some("verifier") && !t.name.starts_with("verifier/"))
+        }) {
+            return Err(io::Error::other(format!(
+                "{}: unknown or post-verification dependency",
+                t.name
+            )));
+        }
+        let mut next = t.clone();
+        next.route = crate::native::Route {
+            model: cfg.model,
+            effort: cfg.effort,
+        };
+        next.route.validate()?;
+        next.requested = Some(next.route.clone());
+        next.required = cfg.inputs;
+        pending.push((next, deps));
+    }
+    while !pending.is_empty() {
+        let i = pending
+            .iter()
+            .position(|(_, deps)| deps.iter().all(|d| sorted.iter().any(|t| &t.name == d)))
+            .ok_or_else(|| io::Error::other("dependency cycle in swarm plan"))?;
+        let (mut t, deps) = pending.remove(i);
+        t.parent = t
+            .parent
+            .and_then(|p| sorted.iter().position(|s| s.name == tasks[p].name));
+        t.after = sorted
+            .iter()
+            .enumerate()
+            .filter_map(|(j, s)| (Some(j) != t.parent && deps.contains(&s.name)).then_some(j))
+            .collect();
+        sorted.push(t);
+    }
+    Ok(sorted)
 }
 
 fn visit(dir: &Path, parent: Option<usize>, tasks: &mut Vec<Task>) -> io::Result<()> {
@@ -60,12 +130,13 @@ fn visit(dir: &Path, parent: Option<usize>, tasks: &mut Vec<Task>) -> io::Result
         }
         let name = parent.map_or_else(|| slug.clone(), |i| format!("{}/{slug}", tasks[i].name));
         let index = tasks.len();
-        let route: crate::native::Route =
-            crate::native::read(&path.join("worker.json"), 4096)?.unwrap_or_default();
-        route.validate()?;
         tasks.push(Task {
             name,
-            route,
+            route: crate::native::Route::default(),
+            after: vec![],
+            required: BTreeSet::new(),
+            inputs: BTreeSet::new(),
+            requested: None,
             parent,
             prompt,
         });

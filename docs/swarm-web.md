@@ -26,3 +26,17 @@ A top-level `verifier` waits for the other tasks. Failed workers or unresolved m
 - **Legacy preview:** the HTML snapshot linked by `swarm-ui:` is read-only. Open the Swarm tab for worker controls, routing and replay.
 
 For CLI commands, limits and recovery, see the [worker protocol](../skills/swarm/SKILL.md) and [development guide](development.md).
+
+## Swarm 2 · source build 0.8
+
+In **Settings → Smart router**, enter an approved model ID for the current provider. **Look up inputs** suggests capabilities from the bundled FreeHand catalog; check the actual endpoint before enabling an input. Every worker needs text. Add each model, put preferred choices first, then **Save run policy**. Changes apply to the next run in this conversation. Clear the list to return to legacy routing.
+
+`worker.json` may also specify dependencies and required inputs:
+
+```json
+{"after":["edit","mix"],"inputs":["audio","video"],"effort":"high"}
+```
+
+- `after` refers to full task names. A nested task still depends on its parent. Cycles and missing names are rejected before launch. Independent workers share the available slots. A join receives a synthetic integration of its prerequisites only. A failed dependency or merge conflict blocks the join. The final verifier still checks all completed branches.
+- Explicit `inputs` take precedence over file extensions in `task.md`. Use `["text"]` for a text task that only names the future output. Otherwise paths such as `still.PNG`, `take.mov` and `voice.wav` can trigger routing. An incompatible preset or pinned model fails preflight. A compatible role default wins, otherwise Rust selects the first approved match. With an empty list, inferred types are informational; explicit non-text requirements are rejected.
+- Review `freehand-tree plan DIR` before launching. Members shows inputs and dependencies alongside model and effort. Routing passes the selected model to the CLI, **not** the file bytes. A local media path requires suitable local tools. No provider quota, native decoder or model availability is inferred from metadata.

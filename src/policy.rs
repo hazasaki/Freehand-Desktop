@@ -9,6 +9,7 @@ use std::{io, path::Path};
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Policy {
+    pub models: Vec<crate::router::Profile>,
     pub slots: usize,
     pub seconds: u64,
     pub tokens: u64,
@@ -32,6 +33,7 @@ impl Policy {
                 "Limits: 16 slots, 86400 seconds, 3 repairs, 1 billion tokens",
             ));
         }
+        crate::router::validate(&self.models)?;
         self.light.validate()?;
         self.deep.validate()
     }

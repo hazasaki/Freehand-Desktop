@@ -63,6 +63,10 @@ impl Plan {
         };
         let mut repair = Task {
             name: "repair".into(),
+            after: vec![],
+            inputs: std::collections::BTreeSet::new(),
+            required: std::collections::BTreeSet::new(),
+            requested: Some(native::Route::default()),
             parent: None,
             route: native::Route::default(),
             prompt: format!(
@@ -119,7 +123,7 @@ pub fn retry(id: &str) -> io::Result<bool> {
     let mut reuse = vec![None; plan.tasks.len()];
     for (i, t) in plan.tasks.iter().enumerate() {
         t.route.validate()?;
-        if !native::valid_task(&t.name) || t.parent.is_some_and(|p| p >= i) {
+        if !native::valid_task(&t.name) || t.dependencies().any(|p| p >= i) {
             return Err(io::Error::other("invalid task in saved plan"));
         }
         let dir = run.join(format!(
@@ -127,7 +131,7 @@ pub fn retry(id: &str) -> io::Result<bool> {
             t.name.rsplit('/').next().unwrap_or("task")
         ));
         if t.name.split('/').next() == Some("verifier")
-            || t.parent.is_some_and(|p| reuse[p].is_none())
+            || t.dependencies().any(|p| reuse[p].is_none())
         {
             continue;
         }
@@ -145,6 +149,16 @@ pub fn retry(id: &str) -> io::Result<bool> {
                 crate::jj::ancestor(&repo, base, oid)?;
             } else {
                 worker::git(&plan.repo, &["merge-base", "--is-ancestor", base, oid])?;
+            }
+            for p in &t.after {
+                let prior = reuse[*p]
+                    .as_deref()
+                    .ok_or_else(|| io::Error::other("missing predecessor"))?;
+                if jj {
+                    crate::jj::ancestor(&repo, prior, oid)?;
+                } else {
+                    worker::git(&repo, &["merge-base", "--is-ancestor", prior, oid])?;
+                }
             }
             reuse[i] = Some(oid.to_string());
         }

@@ -69,6 +69,13 @@ class Jujutsu(unittest.TestCase):
         self.assertEqual(initial,self.jj('log','--no-graph','-r','@-','-T','commit_id'))
         self.assertFalse((self.repo/'child').exists())
 
+    def test_join(self):
+        folder=self.tasks/'assemble'; folder.mkdir(parents=True)
+        (folder/'worker.json').write_text('{"after":["one","two"]}')
+        p=self.start('one','two','assemble');self.assertEqual(p.returncode,0,p.stderr)
+        tree,=self.runs.glob('*/*-assemble/tree')
+        for n in ['one','two','assemble']:self.assertTrue((tree/n).exists())
+
     def test_conflicts_block_before_verifier(self):
         p=self.start('conflict-a','conflict-b','verifier')
         self.assertNotEqual(p.returncode,0)

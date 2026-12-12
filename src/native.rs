@@ -89,16 +89,34 @@ fn routes(dir: &Path) -> io::Result<Routes> {
     Ok(read(&dir.join("swarm-routes.json"), 131_072)?.unwrap_or_default())
 }
 pub fn apply_routes(tasks: &mut [crate::Task]) -> io::Result<()> {
-    if let Some(dir) = env::var_os("FREEHAND_SESSION") {
+    let (prefs, policy) = if let Some(dir) = env::var_os("FREEHAND_SESSION") {
         let prefs = routes(Path::new(&dir))?;
         let policy = crate::policy::Policy::load(Path::new(&dir))?;
-        for t in tasks {
-            policy.route(t);
-            if let Some(r) = prefs.get(&t.name) {
-                r.validate()?;
-                t.route.overlay(r);
-            }
+        (prefs, policy)
+    } else {
+        (Routes::new(), crate::policy::Policy::default())
+    };
+    for t in tasks {
+        if let Some(requested) = &t.requested {
+            t.route = requested.clone();
         }
+        let pinned =
+            t.route.model.is_some() || prefs.get(&t.name).is_some_and(|r| r.model.is_some());
+        t.inputs = if t.required.is_empty() {
+            crate::router::detect(&t.prompt)
+        } else {
+            t.required
+                .iter()
+                .copied()
+                .chain([crate::router::Input::Text])
+                .collect()
+        };
+        policy.route(t);
+        if let Some(r) = prefs.get(&t.name) {
+            r.validate()?;
+            t.route.overlay(r);
+        }
+        crate::router::select(t, &policy.models, pinned)?;
     }
     Ok(())
 }

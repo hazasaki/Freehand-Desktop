@@ -527,7 +527,7 @@ dependencies = [
 
 [[package]]
 name = "freehand-desktop"
-version = "0.2.0"
+version = "0.8.0"
 dependencies = [
  "image",
  "open",

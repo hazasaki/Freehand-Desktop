@@ -8,12 +8,21 @@ use std::{
 };
 
 // Synthetic commits have no branch until the verifier gets its own worktree. Never touch the caller's index.
-pub fn integrate(tasks: &[Task], states: &[State], base: &str, slot: &Slot) -> io::Result<String> {
+pub fn integrate(
+    tasks: &[Task],
+    states: &[State],
+    base: &str,
+    slot: &Slot,
+    target: &Task,
+) -> io::Result<String> {
     let mut head = base.to_owned();
     let mut inputs = Vec::new();
     let mut parents = vec![base];
-    for (t, state) in tasks.iter().zip(states) {
-        if t.name.split('/').next() == Some("verifier") {
+    for (i, (t, state)) in tasks.iter().zip(states).enumerate() {
+        if target.name != "verifier" && !target.dependencies().any(|p| p == i) {
+            continue;
+        }
+        if target.name == "verifier" && t.name.split('/').next() == Some("verifier") {
             continue;
         }
         let State::Done(oid) = state else {

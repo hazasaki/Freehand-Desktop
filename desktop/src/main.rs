@@ -1,5 +1,7 @@
 #![windows_subsystem = "windows"]
 mod notify;
+mod pet;
+mod update;
 use std::{
     env,
     os::windows::process::CommandExt,
@@ -55,7 +57,7 @@ exec "$runtime/bin/python" -I -c "$1""#,
         }
         if host["error"] == "upgrade" {
             return Err(
-                "Swarm or Media is missing. Run Setup again or check freehand-tree doctor.",
+                "Swarm, Media or Studio is missing. Run Setup again or check freehand-tree doctor.",
             );
         }
         let port = host["port"]
@@ -117,6 +119,11 @@ fn folder_path(path: &Path) -> Option<String> {
 }
 #[derive(Debug)]
 enum UiEvent {
+    Pet(bool),
+    PausePet,
+    Check(bool),
+    Checked(bool, Result<Option<update::Release>, &'static str>),
+    Installed(bool),
     Folder,
     Focus,
     Attention,
@@ -163,6 +170,10 @@ fn run() -> Result<(), &'static str> {
                 return;
             }
             let event = match req.body().as_str() {
+                "pet:on" => UiEvent::Pet(true),
+                "pet:off" => UiEvent::Pet(false),
+                "autoUpdate" => UiEvent::Check(true),
+                "checkUpdates" => UiEvent::Check(false),
                 "pickFolder" => UiEvent::Folder,
                 "attention" => UiEvent::Attention,
                 "focus" => UiEvent::Focus,
@@ -176,15 +187,79 @@ fn run() -> Result<(), &'static str> {
         .with_url(session_url(&host.origin, env::args().nth(1)))
         .build(&window)
         .map_err(|_| "Could not start Microsoft Edge WebView2 Runtime.")?;
+    let mut pet: Option<pet::Pet> = None;
+    let mut checking = false;
     let handle = move |event: Event<'_, UiEvent>,
-                       _: &tao::event_loop::EventLoopWindowTarget<UiEvent>,
+                       target: &tao::event_loop::EventLoopWindowTarget<UiEvent>,
                        flow: &mut ControlFlow| {
-        *flow = ControlFlow::Wait;
         match event {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
+                window_id,
                 ..
-            } => *flow = ControlFlow::Exit,
+            } => {
+                if window_id == window.id() {
+                    *flow = ControlFlow::Exit;
+                    return;
+                }
+                pet = None;
+                let _ = web.evaluate_script("localStorage.removeItem('fh.pet')");
+            }
+            Event::UserEvent(UiEvent::Pet(on)) => {
+                if !on {
+                    pet = None;
+                } else if pet.is_none() {
+                    pet = pet::Pet::new(target, activation.clone());
+                    if pet.is_none() {
+                        alert("Cannot open the companion window.");
+                    }
+                }
+            }
+            Event::UserEvent(UiEvent::PausePet) => {
+                if let Some(p) = &mut pet {
+                    p.moving = !p.moving;
+                }
+            }
+            Event::MainEventsCleared => {
+                if let Some(p) = pet.as_mut().filter(|p| p.moving) {
+                    p.tick();
+                }
+            }
+            Event::UserEvent(UiEvent::Check(auto)) if !checking => {
+                checking = true;
+                let events = activation.clone();
+                std::thread::spawn(move || {
+                    let _ = events.send_event(UiEvent::Checked(auto, update::check()));
+                });
+            }
+            Event::UserEvent(UiEvent::Checked(auto, result)) => {
+                checking = false;
+                match result {
+                    Ok(Some(release)) => {
+                        let consent=rfd::MessageDialog::new().set_parent(&window).set_title(NAME)
+                        .set_description(format!("Download {} from hazasaki/Freehand-Desktop, verify GitHub's SHA-256 and launch Setup? This community installer is unsigned. Finish active work and close Desktop before continuing in Setup.",release.tag))
+                        .set_buttons(rfd::MessageButtons::YesNo).show();
+                        if consent == rfd::MessageDialogResult::Yes {
+                            checking = true;
+                            let events = activation.clone();
+                            std::thread::spawn(move || {
+                                let _ = events.send_event(UiEvent::Installed(release.install()));
+                            });
+                        }
+                    }
+                    Ok(None) if !auto => {
+                        let _ = web.evaluate_script("toast('Desktop is up to date.')");
+                    }
+                    Err(message) if !auto => alert(message),
+                    _ => {}
+                }
+            }
+            Event::UserEvent(UiEvent::Installed(ok)) => {
+                checking = false;
+                if !ok {
+                    alert("Could not download, verify or launch the installer. No update applied.");
+                }
+            }
             Event::UserEvent(UiEvent::Focus) => {
                 window.set_minimized(false);
                 window.set_focus();
@@ -231,6 +306,10 @@ fn run() -> Result<(), &'static str> {
             }
             _ => {}
         }
+        *flow = pet
+            .as_ref()
+            .filter(|p| p.moving)
+            .map_or(ControlFlow::Wait, |p| ControlFlow::WaitUntil(p.next));
     };
     event_loop.run(handle);
 }

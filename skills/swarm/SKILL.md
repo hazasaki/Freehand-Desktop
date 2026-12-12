@@ -15,6 +15,10 @@ As the coordinator from this same chat, use `freehand-tree board RUN_ID` for the
 
 **Per-task routing.** When the user specifies a worker model or reasoning effort, write `worker.json` next to that task's `task.md`, for example `{"model":"MODEL_ID_FROM_USER","effort":"high"}`. Omit unspecified fields, never invent IDs or silently upgrade models. The user can also set overrides in Swarm → Settings → Task routing: per-conversation fields override that task's file at run start. Running workers keep their configuration. Report requested routes, distinguishing a default from a verified provider response.
 
+**Swarm 2 handoffs.** For a worker that needs multiple commits, set `"after":["api","tests/unit"]` in worker.json. Use full plan task paths, not handles. Nested tasks retain their parent dependency. The scheduler creates a separate integration workspace and blocks on conflicts or failed prerequisites. Never make an ordinary task wait on the final verifier.
+
+**Smart router.** When the owner configured an approved list under Swarm → Settings, use `"inputs":["image","audio","video"]` in worker.json for the actual required inputs (text is implicit). Omit inputs for extension inference. Set `"inputs":["text"]` for text-only jobs that mention output file names. Without a list, non-text declarations fail closed; inferred inputs alone preserve legacy routing. Inspect `freehand-tree plan` and never change user approvals or substitute for incompatible pins. A model match does not transfer any media.
+
 **Workers.** In a Jujutsu workspace use `jj diff` and `jj status`, then `jj commit -m "summary"` for intended edits only. Do not rewrite ancestors, switch workspaces, or move bookmarks. Leave `@` empty above `@-`. No edit means no new commit. Run the following from the assigned workspace (any subdirectory):
 
 - `freehand-tree peers` — find exact task names and status, including yourself.

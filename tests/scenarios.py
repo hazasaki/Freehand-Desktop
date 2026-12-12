@@ -218,6 +218,28 @@ class Scenarios(unittest.TestCase):
         state=subprocess.check_output([BIN,'native-state'],input='{}',cwd=owner,text=True)
         self.assertTrue(json.loads(state)['swarm']['stale'])
 
+    def test_smart_routing(self):
+        self.configure(models=[dict(model='cheap',inputs=['text']),dict(model='vision',inputs=['image','text']),
+            dict(model='studio',inputs=['text','audio','image','video'])])
+        self.task('check','inspect `still.PNG`')
+        self.assertIn(' / vision / ',self.call('plan').stderr)
+        cfg=self.plan/'check/worker.json'
+        cfg.write_text('{"inputs":["audio","video"]}')
+        self.assertIn(' / studio / ',self.call('plan').stderr)
+        self.native(task='check',route={'model':'cheap'})
+        self.assertIn('no approved match',self.call('run').stderr)
+        self.assertFalse(self.state.exists())
+
+    def test_fan_in(self):
+        for n in ['a','b','assemble']:self.task(n)
+        (self.plan/'assemble/worker.json').write_text('{"after":["a","b"]}')
+        cycle=self.plan/'b/worker.json';cycle.write_text('{"after":["assemble"]}')
+        self.assertIn('cycle',self.call('run').stderr)
+        cycle.unlink()
+        out=self.call('run');self.assertEqual(out.returncode,0,out.stderr)
+        tree=self.slots()['assemble']/'tree'
+        for n in ['a','b','assemble']:self.assertTrue((tree/n).exists())
+
     def test_worker_routing_validation(self):
         self.task('api')
         cfg=self.plan/'api/worker.json'

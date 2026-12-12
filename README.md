@@ -30,6 +30,7 @@ This is a community desktop app built on [Microsoft FreeHand](https://github.com
 
 ## News
 
+- **0.8.0 (source build)** — [Swarm 2 and Smart router](docs/swarm-web.md#swarm-2--source-build-08), [Time Machine, Artifacts Studio, Windows companion and opt-in updates](docs/development.md#desktop-08-and-upstream-updates).
 - **[0.7.1 RC2](https://github.com/hazasaki/Freehand-Desktop/releases/tag/v0.7.1-rc.2)** — Get a Windows notification when a reply is ready. Check context usage and remaining subscription quota below the composer.
 - **[0.7.1 RC1](https://github.com/hazasaki/Freehand-Desktop/releases/tag/v0.7.1-rc.1)** — The Windows installer sets up a private FreeHand runtime. No compiler or terminal required.
 

@@ -13,11 +13,32 @@ def jj(cwd, *args, write=False):
     return run(cwd, [JJ_BINARY, '--no-pager', '--color', 'never', *flags, *args])
 
 
-def jj_panel(cwd, root):
+def jj_history(root):
+    raw = jj(root, 'op', 'log', '--limit', '25', '--no-graph', '-T', r'json(self) ++ "\n"')
+    rows = []
+    for line in raw.splitlines():
+        item = json.loads(line)
+        if set(item['id']) != {'0'}:
+            rows.append({'id':item['id'], 'when':item['time']['end'], 'label':item['description'].split('\n')[0][:160]})
+    return rows
+
+
+def jj_historical(root, operation):
+    require(isinstance(operation, str) and re.fullmatch('[a-f0-9]{128}', operation)
+            and any(row['id'] == operation for row in jj_history(root)), 'Refresh the operation list.', 409)
+    target = jj(root, '--at-operation', operation, 'log', '--no-graph', '-r', '@', '-T', 'if(!conflict, commit_id)').strip()
+    require(re.fullmatch('[0-9a-f]{40,64}', target), 'No clean workspace snapshot here.', 409)
+    return target
+
+
+def jj_panel(cwd, root, operation=None):
     require(not (root / '.jj').is_symlink(), 'Unexpected Jujutsu metadata symlink.', 409)
+    if operation is not None:
+        target = jj_historical(root, operation)
+        return {'target': target, 'patch': jj(root, 'diff', '--from', '@', '--to', target, '--git', '--context', '2')[:120000]}
     oid, empty, conflict = jj(root, 'log', '--no-graph', '-r', '@', '-T',
                                'commit_id ++ " " ++ empty ++ " " ++ conflict').split()
-    return {'jj': True, 'root': str(root), 'revision': oid, 'empty': empty == 'true',
+    return {'jj': True, 'history': jj_history(root), 'root': str(root), 'revision': oid, 'empty': empty == 'true',
             'conflict': conflict == 'true', 'canEdit': root == cwd and session.trust(root) is True,
             'status': jj(root, 'status'), 'patch': jj(root, 'diff', '--git', '--context', '2')[:120000],
             'log': jj(root, 'log', '--limit', '30'), 'spaces': jj(root, 'workspace', 'list')}
@@ -39,6 +60,17 @@ def jj_action(cwd, data):
         jj(cwd, 'git', 'init', '--colocate', write=True)
         return {'ok': True}
     require(jj_root(cwd) == cwd and not (cwd / '.jj').is_symlink(), 'Open the jj workspace root.', 409)
+    if op == 'jj-recover':
+        import tempfile
+        target = jj_historical(cwd, data.get('operation'))
+        require(target == data.get('target'), 'Review the selected snapshot again.', 409)
+        folder = Path(tempfile.mkdtemp(prefix='fh-recovery-', dir=cwd.parent))
+        try:
+            jj(cwd, 'workspace', 'add', '--no-colocate', '--name', folder.name, '-r', target, str(folder / 'tree'), write=True)
+        except Exception:
+            if not any(folder.iterdir()): folder.rmdir()
+            raise
+        return {'path':str(folder / 'tree')}
     require(op in ('jj-snapshot','jj-commit'), 'Use the Jujutsu workspace actions.', 409)
     if (cwd / '.git').exists():
         require(not git(cwd, 'diff', '--cached', '--name-only'), 'Resolve staged Git files first.', 409)

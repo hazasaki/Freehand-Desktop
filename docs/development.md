@@ -65,3 +65,11 @@ TEST_JJ=1 python3 tests/freehand_smoke.py "$(command -v freehand-tree)"
 ```
 
 The smoke tests run two FreeHand sessions against a local simulated provider. The media test requires the adapter. To remove the adapter, finish active jobs and reinstall a clean upstream package (`uv tool install --force 'freehand-ai==0.1.5'`). Remove only the Swarm skill you installed, then `cargo uninstall freehand-tree`. Desktop shortcuts and the Windows executable are per-user; remove those separately. Do not delete your FreeHand sessions or workspaces as part of uninstalling.
+
+## Desktop 0.8 and upstream updates
+
+Desktop and FreeHand have independent versions. The current adapter targets `freehand-ai==0.1.5`. Desktop's optional update check looks only for newer stable `vMAJOR.MINOR.PATCH` GitHub releases in `hazasaki/Freehand-Desktop`. It requires an exact installer asset and GitHub's SHA-256 digest. The user approves before downloading and starting Setup; this is not a publisher signature. No unattended replacement of FreeHand, credentials or running jobs occurs.
+
+For a new upstream release, update the pinned Python requirements with hashes in an isolated environment. Review the adapter anchors before changing its version guard. Run `desktop/setup/stage.sh` on a disposable upstream installation, plus both provider-loopback smoke tests and browser checks. Keep the old runtime until the new one is verified. Running `freehand update` against a patched uv installation is not an upgrade path for Desktop.
+
+**Studio** lists changed files from the current checkpoint and up to 500 recent audio/video uploads for this session. Filter by type, preview or use the existing file menu. **Jujutsu → Time Machine** compares recent recorded workspace states against the recorded `@`; snapshot first to include disk changes. Recover creates a sibling folder with a new jj workspace, not an operation-log reset. **Settings → About → Help** includes the optional Windows companion and update controls. Click the companion to focus Desktop; right-click to pause or resume.

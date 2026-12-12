@@ -89,7 +89,10 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1', 0),
     owner = root / 'coordinator-session'
     owner.mkdir()
     env['FREEHAND_SESSION'] = str(owner)
-    (plan/'api/worker.json').write_text(json.dumps({'model':'local-api','effort':'low'}))
+    (plan/'api/worker.json').write_text(json.dumps({'inputs':['audio','video'],'effort':'low'}))
+    policy={'models':[{'model':'local-test','inputs':['text']},
+                      {'model':'local-api','inputs':['text','audio','video']}]}
+    subprocess.run([binary,'native-route'],cwd=owner,input=json.dumps({'op':'policy','policy':policy}),text=True,check=True)
     # Same Rust command used by the web host; per-session override wins over file.
     (plan/'test/worker.json').write_text(json.dumps({'model':'not-selected','effort':'low'}))
     subprocess.run([binary, 'native-route'], cwd=owner, input=json.dumps({'task':'test','route':{'model':'local-test','effort':'high'}}),text=True,check=True)

@@ -26,7 +26,7 @@ with (home / '.freehand' / 'desktop.lock').open('a') as guard:
             return res.status == 200 and all(m in text for m in markers)
         finally:
             conn.close()
-    if not (has('/', b'/swarm.js', b'/media.js', b'/workbench.js', b'/panels.js')
+    if not (has('/', b'/swarm.js', b'/studio.js', b'/media.js', b'/workbench.js', b'/panels.js')
             and has('/swarm.js', b'swarm-controls-v6') and has('/media.js', b'uploadMedia')):
         print(json.dumps({'error': 'busy' if info['stale'] else 'upgrade'}))
     else:

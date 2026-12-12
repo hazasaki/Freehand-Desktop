@@ -7,6 +7,18 @@
   window.onFreehandSession = id => command?.("session", id);
   window.freehandDesktop = Object.freeze({
     platform: 'win32',
+    petEnabled: () => localStorage.getItem('fh.pet') === 'on',
+    togglePet() {
+      const state = this.petEnabled() ? 'off' : 'on';
+      localStorage.setItem('fh.pet', state);
+      window.ipc.postMessage('pet:' + state);
+    },
+    autoUpdates: () => localStorage.getItem('fh.updates') === 'on',
+    toggleUpdates() { localStorage.setItem('fh.updates', this.autoUpdates() ? 'off' : 'on'); },
+    checkUpdates() {
+      window.ipc.postMessage('checkUpdates');
+      return {message: 'Checking GitHub for stable Desktop releases…'};
+    },
     pickFolder: () => new Promise(resolve => {
       if (folder) return resolve(null);
       folder = resolve;
@@ -19,6 +31,10 @@
     focus: () => window.ipc.postMessage('focus'),
     attention: () => window.ipc.postMessage('attention')
   });
+  addEventListener('DOMContentLoaded', () => {
+    if (window.freehandDesktop.petEnabled()) window.ipc.postMessage('pet:on');
+    if (window.freehandDesktop.autoUpdates()) window.ipc.postMessage('autoUpdate');
+  }, {once:true});
   window.onFolderPicked = path => {
     const callback = folder;
     folder = undefined;
