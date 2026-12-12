@@ -19,6 +19,7 @@ uv venv --no-config -q --python /usr/bin/python3 "$check/py"
 uv pip sync --no-config --require-hashes --only-binary :all: --python "$check/py/bin/python" --default-index https://pypi.org/simple "$out/requirements.txt" -q
 HOME=$check PATH="$check/py/bin:$out:$PATH" python3 -B "$out/integration/install.py"
 HOME=$check "$check/py/bin/python" -I tests/time_machine.py
+HOME=$check "$check/py/bin/python" -I tests/chat_history.py
 HOME=$check "$check/py/bin/python" -I tests/media_web.py
 HOME=$check "$check/py/bin/python" -I tests/model_usage.py
 "$check/py/bin/python" -I - <<'PY' >"$out/integration/js.sha256.json"

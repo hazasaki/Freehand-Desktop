@@ -189,6 +189,42 @@ if '"type": "tool_start", "context_tokens":' not in control:
     compile(control,'control.py','exec')
 if 'Number.isFinite(ev.context_tokens)' not in app:
     app=edit(app, '    case "tool_start":', '    case "tool_start":\n      if (!view.replaying && view.state && Number.isFinite(ev.context_tokens)) {\n        view.state.context_tokens = ev.context_tokens;\n        window.paintComposerUsage?.();\n      }')
+# drawHistory already scrolls once after replay. Reading scrollHeight per event
+# forces Chromium to lay out the growing chat thousands of times.
+if 'if (view.replaying) return; // batch history' not in app:
+    app=edit(app, '  view.unseenContent = false;\n  log.scrollTop = log.scrollHeight;',
+             '  view.unseenContent = false;\n  if (view.replaying) return; // batch history\n  log.scrollTop = log.scrollHeight;')
+if 'node.isConnected && !selected.isCollapsed' not in app:
+    app=edit(app, 'if (!selected.isCollapsed && node.contains(selected.anchorNode))',
+             'if (node.isConnected && !selected.isCollapsed && node.contains(selected.anchorNode))')
+# WebView2 injects this bridge before the page loads. Keep the web intro unchanged.
+splash=(root/'web/splash.js').read_text()
+if 'if (window.freehandDesktop) return;' not in splash:
+    splash=edit(splash, '  const KEY = "freehand.splashed";',
+                '  if (window.freehandDesktop) return;\n  const KEY = "freehand.splashed";')
+
+# Match images to the raw journal before rewinds without parsing the journal twice.
+export=(root/'export.py').read_text()
+if 'def timeline(d: Path, *, events=' not in export:
+    export=edit(export,'def timeline(d: Path) ->', 'def timeline(d: Path, *, events=None) ->')
+    export=edit(export,'    for e in _timeline(d):',
+                '    for e in _timeline(d, journal(d) if events is None else events):')
+    export=edit(export,'def _timeline(d: Path) ->', 'def _timeline(d: Path, events) ->')
+    export=edit(export,'    for ev in journal(d):', '    for ev in events:')
+if 'def events_with_pictures()' not in control:
+    control=edit(control,'''    for ev in export.journal(d):
+        if ev.get("kind") == "user" and int(ev.get("images") or 0):
+            pictures[ev.get("ts")] = [p.name for p in (next(stored, None) for _ in range(int(ev["images"]))) if p]
+    for e in export.timeline(d):''','''
+    def events_with_pictures():
+        for ev in export.journal(d):
+            if ev.get("kind") == "user" and int(ev.get("images") or 0):
+                pictures[ev.get("ts")] = [p.name for p in (next(stored, None) for _ in range(int(ev["images"]))) if p]
+            yield ev
+
+    for e in export.timeline(d, events=events_with_pictures()):''')
+compile(control,'control.py','exec')
+compile(export,'export.py','exec')
 if '/studio.js' not in index:
     index=edit(index,'</body>','<script src="/studio.js"></script>\n</body>')
     panels=edit(panels,'["swarm", "Swarm", "Swarm"]', '["swarm", "Swarm", "Swarm"], ["studio", "Studio", "Studio"]')
@@ -218,6 +254,7 @@ if '"model-inputs"' not in server:
 '''+mark)
 compile(server,'server.py','exec')
 changes={'control.py':control,'limits.py':limits,'server.py':server,'web/app.js':app,'web/index.html':index,'web/panels.js':panels}
+changes.update({'web/splash.js':splash, 'export.py':export})
 wb=(root/'workbench.py').read_text()
 ui=(root/'web/workbench.js').read_text()
 jjbin=shutil.which('jj')
