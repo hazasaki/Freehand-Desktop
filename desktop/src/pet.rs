@@ -170,6 +170,7 @@ impl Pet {
             .with_skip_taskbar(true)
             .with_transparent(true)
             .with_decorations(false)
+            .with_undecorated_shadow(false)
             .with_resizable(false)
             .with_always_on_top(true)
             .with_focused(false)
@@ -347,6 +348,7 @@ mod tests {
             .with_any_thread(true)
             .build();
         let mut pet = Pet::new(&target, target.create_proxy()).unwrap();
+        assert_eq!(pet.window.outer_size(), pet.window.inner_size());
         let start = pet.window.outer_position().unwrap();
         pet.brain.pose.mood = Walk;
         pet.tick();
