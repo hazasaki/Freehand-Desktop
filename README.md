@@ -1,8 +1,8 @@
-# Freehand Swarm
+# Freehand Desktop
 
 [Tiếng Việt](README.vi.md) · [Windows Desktop](desktop/README.md) · [Example tasks](examples/tasks)
 
-A community extension for [Microsoft FreeHand](https://github.com/microsoft/FreeHand), **not an official Microsoft release**. Run independent coding agents side by side, let a child task inherit its parent's commit, and verify the combined result before deciding what to merge.
+A Windows desktop app and Rust multi-agent extension for [Microsoft FreeHand](https://github.com/microsoft/FreeHand), **not an official Microsoft release**. Run independent coding agents side by side, let a child task inherit its parent's commit, and verify the combined result before deciding what to merge.
 
 - **Rust CLI** (`freehand-tree` 0.7.0) for Linux/WSL. Each worker gets a separate Jujutsu workspace or Git worktree. The default is two concurrent workers, with a limit of 16 per run and 128 tasks.
 - **Optional Web adapter** for `freehand-ai==0.1.5` only. Swarm adds a shared board, worker controls, a replayable communication graph and per-task model/effort settings. The adapter also adds local video/audio attachments and a Jujutsu panel.
@@ -13,8 +13,8 @@ A community extension for [Microsoft FreeHand](https://github.com/microsoft/Free
 Source release. Use Linux or Ubuntu in WSL2. Install stable Rust (1.89+), Python 3.10+, [uv](https://docs.astral.sh/uv/), Git 2.38+, Bash, util-linux (`setpriv`), `/bin/kill`, `curl` and `ss` (iproute2). Configure your Git identity for commits. For the full Web adapter also install [Jujutsu](https://docs.jj-vcs.dev/) (tested with `jj` 0.48.0) and Node.js 20+ for JS syntax checks.
 
 ```bash
-git clone https://github.com/hazasaki/freehand-swarm.git
-cd freehand-swarm
+git clone https://github.com/hazasaki/Freehand-Desktop.git
+cd Freehand-Desktop
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 # Skip the next line if the same FreeHand version is already installed via uv.
 uv tool install 'freehand-ai==0.1.5'

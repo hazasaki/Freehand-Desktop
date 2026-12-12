@@ -1,4 +1,4 @@
-# Freehand Swarm · Hướng dẫn tiếng Việt
+# Freehand Desktop · Hướng dẫn tiếng Việt
 
 [Cài đặt](README.md#installation) · [Windows Desktop](desktop/README.md)
 

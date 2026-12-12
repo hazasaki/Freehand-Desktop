@@ -1,6 +1,6 @@
 [package]
 license = "MIT"
-repository = "https://github.com/hazasaki/freehand-swarm"
+repository = "https://github.com/hazasaki/Freehand-Desktop"
 name = "freehand-tree"
 version = "0.7.0"
 edition = "2024"
