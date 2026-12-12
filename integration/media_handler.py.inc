@@ -46,18 +46,20 @@
             MEDIA_LIMIT.release()
 
     def media_stream(self, sid, name):
-        types = {'mp4':'video/mp4','m4v':'video/mp4','mov':'video/quicktime','3gp':'video/3gpp',
-                 'mkv':'video/x-matroska','webm':'video/webm','avi':'video/x-msvideo','ogv':'video/ogg',
-                 'mp3':'audio/mpeg','m4a':'audio/mp4','wav':'audio/wav','ogg':'audio/ogg','oga':'audio/ogg',
-                 'opus':'audio/ogg','flac':'audio/flac','aac':'audio/aac','weba':'audio/webm'}
         ext = name.rsplit('.', 1)[-1]
-        if not re.fullmatch(r'[0-9a-f]{32}\.[a-z0-9]{2,4}', name) or ext not in types:
+        if not re.fullmatch(r'[0-9a-f]{32}\.[a-z0-9]{2,4}', name) or ext not in MEDIA_TYPES:
             raise ApiError(404, 'Unknown media.')
         root = self.hub.controller(sid).dir / 'media'
         path = root / name
         if root.is_symlink() or path.is_symlink() or not path.is_file():
             raise ApiError(404, 'Media no longer available.')
+        self.stream_content(path)
+
+    def stream_content(self, path):
+        ext = path.suffix[1:].lower()
         with path.open('rb') as f:
+            if sys.platform == 'linux' and Path(f'/proc/self/fd/{f.fileno()}').resolve() != path:
+                raise ApiError(404, 'Media no longer available.')
             size = os.fstat(f.fileno()).st_size
             first, last = 0, size - 1
             part = self.headers.get('Range')
@@ -74,7 +76,7 @@
                     return
             self.send_response(206 if part else 200)
             if part: self.send_header('Content-Range', f'bytes {first}-{last}/{size}')
-            self.send_header('Content-Type', types[ext])
+            self.send_header('Content-Type', MEDIA_TYPES[ext])
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.send_header('Content-Security-Policy', "default-src 'none'; sandbox")
             self.send_header('Cache-Control', 'private, no-store')

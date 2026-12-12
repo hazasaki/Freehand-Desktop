@@ -80,3 +80,6 @@
   .fh-swarm :is(button,input,select){min-height:40px}
   .fh-swarm .sw-strip{gap:4px 10px}
 }
+.media-document{padding:12px;overflow-wrap:anywhere}
+.media-document video.fh-media-player{margin:0 auto 12px;max-height:calc(100dvh - 218px);border-radius:10px;background:#08090c;object-fit:contain}
+.media-document video.fh-media-player:fullscreen{max-height:none;border-radius:0;margin:0}

@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import threading
 from urllib.parse import quote
+from unittest.mock import patch
 import wave
 import io
 
@@ -66,6 +67,45 @@ with tempfile.TemporaryDirectory() as tmp:
         request('GET',stream,416,headers={'Range':'bytes=99999999-'})
         request('GET',stream.replace(first.name,second.name),403)
         request('GET',prefix+'0'*32+'.wav?ticket='+ticket,403)
+        # Workspace outputs use file-preview, not uploads. Check seeks even over the download limit.
+        clip = root / "Bản thử #1 & demo.MP4"
+        clip.write_bytes(b'\x00\x00\x00\x18ftypmp42' + blob)
+        with clip.open('ab') as f:
+            f.truncate(server.DOWNLOAD_MAX + 5)
+        endpoint = f'/api/sessions/{first.name}/file-preview?path='
+        preview = json.loads(request('GET',endpoint+quote(clip.name),200,headers=auth))
+        assert preview['kind']=='media' and preview['mime']=='video/mp4'
+        scope = preview['scope']
+        request('GET',scope,403)
+        grant = json.loads(request('GET','/api/ticket?scope='+quote(scope),200,headers=auth))['ticket']
+        scoped = scope+'?ticket='+grant
+        assert request('GET',scoped,206,headers={'Range':'bytes=12-1011'}) == blob[:1000]
+        assert request('GET',scoped,206,headers={'Range':'bytes=-5'}) == bytes(5)
+        request('GET',scoped.replace(first.name,second.name),403)
+        other = root/'new.wav'
+        other.write_bytes(blob)
+        request('GET',server.playback_scope(first.name,other)+'?ticket='+grant,403)
+        request('GET',server.playback_scope(first.name,Path('/etc/passwd')),404,headers=auth)
+        clip.unlink()
+        clip.symlink_to(other)
+        request('GET',scoped,404)
+        with patch.dict(os.environ, WSL_DISTRO_NAME='Ubuntu'), patch.object(server.subprocess,'run') as run:
+            run.return_value.stdout = b'C:\\Media\\new.wav\n'
+            run.return_value.returncode = 0
+            for act in ('open','reveal'):
+                server.linked_file_action(other,act)
+                assert run.call_args_list[-2].args[0] == ['/usr/bin/wslpath','-w',str(other)]
+                cmd = run.call_args.args[0]
+                assert cmd[0].endswith('/powershell.exe') and 'new.wav' not in cmd[-1]
+            run.reset_mock()
+            try:
+                server.linked_file_action(root/'bad.exe','open')
+            except server.ApiError as e:
+                assert e.status==415
+            else:
+                raise AssertionError('Executable allowed')
+            run.assert_not_called()
+        print('PASS: workspace MP4 metadata, seek over 100 MB, scoped grants, symlinks, WSL dispatch')
         print('PASS: media bytes, permissions, auth, size/format, byte ranges and per-file ticket scope')
     finally:
         httpd.shutdown()

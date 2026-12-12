@@ -111,6 +111,46 @@ if '/media.js' not in index:
     app=edit(app, 'only images and text files go with a message here.', 'this format is not supported here.')
     app=edit(app, '  if (view.sending) return;                           // prevent duplicate turns', '  if (view.sending || preparingMedia) return;         // prevent duplicate turns')
     index=edit(index, 'Add images or files (or paste, or drop them here)', 'Add video, audio, images or text (or drop files here)')
+# Upgrade both clean and previously patched FreeHand 0.1.5 installations.
+if '# Desktop linked files:' not in server:
+    mark = 'def linked_file_info(path: Path)'
+    server = edit(server, mark, (HERE/'local_files.py.inc').read_text() + '\n\n' + mark)
+    mark = '    target = browser_url if action == "browser" else str(path)'
+    server = edit(server, mark, mark + '''
+    if action in ('open', 'reveal', 'browser') and sys.platform == 'linux' and os.environ.get('WSL_DISTRO_NAME'):
+        try:
+            return windows_file_action(path, action, target)
+        except (OSError, subprocess.TimeoutExpired):
+            raise ApiError(409, 'Windows is unavailable. Use Preview in sidebar, Download or Copy path.') from None''')
+    mark = '    image = path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp"}'
+    server = edit(server,mark,'''    mime = MEDIA_TYPES.get(path.suffix[1:].lower())
+    if mime:
+        return {**info, 'kind': 'media', 'mime': mime, 'size': path.stat().st_size}
+'''+mark)
+    server = edit(server,'                if info["kind"] == "html":','''                if info["kind"] == "media":
+                    info["scope"] = playback_scope(parts[2], path)
+                if info["kind"] == "html":''')
+    start = server.index('    def media_stream(self, sid, name):')
+    stop = server.index('    def do_POST(self)',start)
+    handler = (HERE/'media_handler.py.inc').read_text()
+    server = server[:start] + handler[handler.index('    def media_stream(self, sid, name):'):] + server[stop:]
+    server = edit(server,'        if "/media/" in scope:', '        if "/media/" in scope or "/playback/" in scope:')
+    mark='        if parts == ["api", "ticket"]:'
+    server = edit(server,mark,'''        if len(parts) == 5 and parts[:2] == ['api','sessions'] and parts[3] == 'playback':
+            self.stream_content(playback_path(hub.controller(parts[2]), parts[2], parts[4]))
+            return
+'''+mark)
+    mark='                    or scope == "/api/workbench/bootstrap.js"'
+    server = edit(server,mark,'''                    or re.fullmatch(r'/api/sessions/[a-zA-Z0-9_-]+/playback/[a-zA-Z0-9_-]{1,8192}', scope)
+'''+mark)
+if 'mountFileMedia(tab)' not in app:
+    mark='    } else if (tab.data.kind === "pdf") {'
+    app = edit(app, mark, '''    } else if (tab.data.kind === "media") {
+      panel.classList.add("media-document");
+'''+mark)
+    mark='  openDrawer("files", "File preview", [tabs], [toolbar, host]);'
+    app=edit(app, mark, mark + '''
+  if (tab.data?.kind === "media" && !tab.loading) mountFileMedia(tab);''')
 # Desktop provides native toasts; explicit preferences (including Off) win over its default.
 if '/usage.js' not in index:
     index=edit(index, '</head>', '<link rel="stylesheet" href="/usage.css">\n</head>')

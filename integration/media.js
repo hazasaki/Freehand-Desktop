@@ -37,15 +37,60 @@ function uploadMedia(file,key,files){
   req.send(file);
 }
 async function playMedia(sid,name){
-  const url=`/api/sessions/${encodeURIComponent(sid)}/media/${name}`;
-  const ticket=await api('/api/ticket?scope='+encodeURIComponent(url));
-  if(view.session!==sid)return;
-  const audio=/\.(?:mp3|m4a|wav|flac|ogg|oga|opus|aac|weba)$/.test(name);
-  const player=el(audio?'audio':'video','fh-media-player');player.controls=true;player.preload='metadata';
-  player.setAttribute('aria-label','Attached media');player.src=withTicket(url,ticket.ticket);
-  const info=el('p','',audio?'Audio attachment':'Video attachment');
-  player.onerror=()=>{info.textContent='This browser cannot play the file. The agent can still access the stored copy.';};
-  openDrawer('media','Media',[],[player,info]);
-  const observer=new MutationObserver(()=>{if(view.drawer!=='media'||!player.isConnected){player.pause();player.removeAttribute('src');player.load();observer.disconnect();}});
-  observer.observe($('drawer'),{attributes:true,childList:true,subtree:true});
+  if (view.session !== sid) return;
+  const scope = `/api/sessions/${encodeURIComponent(sid)}/media/${name}`;
+  const audio = /\.(?:mp3|m4a|wav|flac|ogg|oga|opus|aac|weba)$/i.test(name);
+  const box = el('div','media-document');
+  openDrawer('media','Media',[],[box]);
+  mountPlayer(box,scope,audio,'Attached media');
+}
+function mountFileMedia(tab){
+  if (tab.panel.querySelector('.fh-media-player')) return;
+  const {scope, mime, name, size} = tab.data;
+  mountPlayer(tab.panel,scope,mime.startsWith('audio/'),name,fileSize(size));
+}
+function mountPlayer(box,scope,audio,name,size){
+  const player = el(audio?'audio':'video','fh-media-player');
+  player.controls = true;
+  player.playsInline = true;
+  player.preload = 'metadata';
+  player.setAttribute('aria-label',name);
+  const info = el('p','lede',size ? `${name} · ${size}` : name);
+  const error = el('p','preview-error');
+  error.setAttribute('role','status');
+  box.replaceChildren(player,info,error);
+  let held = '', timer;
+  const active = () => player.isConnected && !box.hidden && !$('drawer').hidden;
+  const observer = new MutationObserver(() => {
+    if (active()) return;
+    observer.disconnect();
+    clearTimeout(timer);
+    player.onerror = null;
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    player.remove();
+  });
+  observer.observe($('drawer'),{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true});
+  player.onerror = () => {
+    error.textContent = player.error?.code === 2 ? 'Could not read the file. Refresh the preview to try again.' :
+      'Cannot play this format here. Try MP4 (H.264/AAC) or WebM, or open the original in another player.';
+  };
+  // Keep the same URL valid for later seeks. Never send the main session token to a media element.
+  async function refresh(){
+    try {
+      const grant = await api('/api/ticket?'+new URLSearchParams({scope,held}));
+      if (!active()) return;
+      if (held !== grant.ticket) {
+        held = grant.ticket;
+        player.src = withTicket(scope,held);
+      }
+      timer = setTimeout(refresh, grant.expires_in*500);
+    } catch(err) {
+      if (!active()) return;
+      if (held) timer = setTimeout(refresh,30000);
+      else error.textContent = err.message;
+    }
+  }
+  void refresh();
 }

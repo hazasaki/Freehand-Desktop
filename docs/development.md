@@ -48,6 +48,7 @@ Swarm uses `@-` in `.jj` projects (including colocated Git repos), otherwise `HE
 
 - **Workspaces are not security sandboxes.** Agents run commands with your OS permissions. Use trusted projects and tasks. Keep the FreeHand service on loopback. All messages are visible to the run. Don't put secrets in briefs, screenshots, logs or issues.
 - A token budget is a soft gate between workers, not a hard billing cap. Automatic repair is off by default. Pause may not suspend detached tools or in-flight requests. Stop does not erase unfinished work.
+- Select a video or audio link in chat or a media file in **Files** to play it in the sidebar. Playback streams byte ranges using a renewable, session- and file-specific ticket. It does not copy workspace files into the chat. Codec support depends on WebView2 or your browser; try H.264/AAC MP4 or WebM. Use **File actions → Open with default app** for other codecs, or **Show in folder**. On WSL these actions use Windows file associations and Explorer.
 - Local run data lives under `${XDG_STATE_HOME:-~/.local/state}/freehand-tree`. Review pending changes and preserve wanted commits before removing workspaces. Uploaded media is stored in the FreeHand session folder, up to 2 GiB per file. A local file path does not imply a model can understand the file.
 
 ## Verify or uninstall
