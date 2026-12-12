@@ -1,18 +1,28 @@
-# Panel native từ 0.4
+# Using Swarm in Freehand Desktop
 
-Dùng nút **Swarm** ở header, không cần mở file. Xem [cài đặt, model và effort](../README.vi.md#cửa-sổ-swarm-trong-chat). Phần dưới mô tả riêng Preview dự phòng của bản 0.3, không phải tab native.
+Open a trusted repository with at least one commit, then start a new conversation. Ask for two workers and tell them which files they can change. Add a `verifier` when you want to check the combined revision. For example:
 
-## Preview của 0.3
+> Use Swarm. Have `api` document the public entry points, `tests` review test coverage and `verifier` check their reports against the code. Do not change application code or push anything.
 
-Đối chiếu [Antigravity /swarm](https://antigravity.google/docs/swarm/): cuộc trò chuyện chính điều phối, worker có tên và brief, trao đổi được nhìn thấy trên một bảng chung, verifier kiểm tra kết quả. Google hiển thị Board/Members/Graph cạnh chat. Đây là phần tương ứng trong Freehand Tree, không phải plugin chính thức của Google.
+Open **Swarm** in the chat header, or select the tab next to **Files** and **Git**. Choose a run from this conversation. A new run gets its own board; workers are identified by their handle within that run.
 
-Trong Freehand Web ở repo Git đã có commit: **“Dùng swarm: giao `api` sửa hợp đồng API, `test` kiểm tra trường hợp rỗng, `verifier` soát các nhánh. Mở bảng swarm ngay khi bắt đầu.”** Skill trả liên kết **Mở Swarm** lấy từ dòng `swarm-ui:`. Nhấn để mở ngăn Preview của chính cuộc trò chuyện; dùng nút đóng của ngăn để trở về. Có thể mở lại từ tin nhắn. Không cài server mới, không đổi origin hay quyền của Freehand. Không cần sửa bundle JS/Python trong gói Freehand.
+## Follow the work
 
-- **Bảng tin**: tối đa 80 bài mới nhất, mới trước, có thời điểm UTC và chiều gửi. `@all` là bài chung; một bài gửi riêng địa chỉ vẫn công khai trong cùng run. Thứ tự dựa trên thời gian tệp và khóa phân xử khi trùng giờ. Chưa có read receipt. Không ghi transcript, token hay stdout/stderr vào UI.
-- **Thành viên**: `@coordinator`, các định danh `@freehand-<tên nhiệm vụ đầy đủ>`, nhiệm vụ, quan hệ cha/con, trạng thái thực từ scheduler. ID duy nhất là `(run ID, handle)`. `pending` nghĩa là chưa được cấp lượt, không phải agent đang ngủ. Trạng thái là lần ghi cuối, không phải phép kiểm tra PID sau khi coordinator bị kill. `verifier/task.md` cấp cao nhất chạy sau các cây worker còn lại, kể cả khi có nhánh lỗi; verifier không tự gộp mã.
-- **Sơ đồ**: cạnh phân công và cạnh người gửi → người nhận, đếm từ bài thực tế. Không giả lập hội thoại hay tiến độ theo thời gian.
-- Khi run hoạt động, Rust kiểm tra thay đổi khoảng 2 giây/lần và xuất các trang bằng rename nguyên tử; Preview tải lại khoảng 3 giây/lần. **Tạm dừng** để đọc mà không bị tải lại. Khi run kết thúc, bảng giữ snapshot cuối. Chỉ những run mới có bảng; không công khai hồi tố tin nhắn của run cũ.
+- **Board** lists assignments and messages. Search by text or `@handle`. A direct message is visible to the whole run. Queued means delivered to the inbox, not read. Sending a message does not restart a finished worker.
+- **Members** shows each task’s status and reported usage. A pending task is waiting for a dependency or a slot. A paused worker still occupies a slot. Pausing the worker may not freeze an external command it started. Stop leaves the workspace available for review.
+- **Graph** shows message direction and volume. Replay follows the order of posts in the board. The panel keeps the most recent 512 events for the feed and replay.
+- **Settings** applies to the next run. In **Task routing**, use the full task path, such as `api/tests`, then choose a model and effort supported by your provider. Clear both fields and save to remove that preset. A plan can also put a `worker.json` file next to `task.md`, for example `{"model":"your-model-id","effort":"high"}`. A session preset takes precedence over the corresponding file setting.
 
-Điều phối viên của đúng phiên: `freehand-tree board RUN_ID` và `printf '%s\n' '...' | freehand-tree post RUN_ID @freehand-test`. Worker: `freehand-tree peers`, `freehand-tree board`, `freehand-tree inbox`, `printf '%s\n' '...' | freehand-tree send @all`. Worker được nhắc tự đọc bảng ở các mốc; gửi tin không tự đánh thức hoặc khôi phục tiến trình. Không triển khai auto-wake, monitor bằng model, đổi model, replay hay nút kill của Antigravity.
+## Review before merging
 
-`src/board.rs` và `src/board.css` dựng HTML/CSS bằng Rust, kể cả navigation và chế độ tạm dừng, không có JavaScript ứng dụng. Mỗi run xuất vào thư mục con riêng mode 0700 trong `$FREEHAND_SESSION` (CLI ngoài Freehand: trong thư mục run). Không đặt các trang ở ngay cạnh transcript: grant Preview chỉ bao phủ thư mục tài liệu của run. Các thành viên dùng chung quyền tài khoản OS, không phải sandbox đối kháng.
+Swarm starts workers from `@-` in a Jujutsu workspace and `HEAD` in Git. In a colocated repository it uses Jujutsu. Commit any work you want inherited first. Use `jj diff --from <base> --to <result>` or `git diff <base> <result>` to inspect a worker's changes.
+
+A top-level `verifier` waits for the other tasks. Failed workers or unresolved merge conflicts block verification. A passing verdict records the evidence supplied by the verifier; inspect it before accepting the changes. No verifier means verification was not requested. Swarm does not update the main checkout or push branches on your behalf.
+
+## Troubleshooting
+
+- **Missing panel:** check the [adapter and server version](development.md#web-swarm-skill-and-desktop). Wait for active work and terminals to finish before relaunching Desktop.
+- **Interrupted / stale:** the coordinator has not sent a heartbeat for more than 20 seconds. This does not establish that all workers have exited. Check workspaces before retrying.
+- **Legacy preview:** the HTML snapshot linked by `swarm-ui:` is read-only. Open the Swarm tab for worker controls, routing and replay.
+
+For CLI commands, limits and recovery, see the [worker protocol](../skills/swarm/SKILL.md) and [development guide](development.md).

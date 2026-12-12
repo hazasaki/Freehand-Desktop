@@ -1,6 +1,6 @@
 # Windows installer preview
 
-Use the [Windows 11 x64 online installer](https://github.com/hazasaki/Freehand-Desktop/releases/download/v0.7.1-rc.1/Freehand-Desktop-Setup.exe) instead of the source ZIP. Run as a **normal Windows user**, not a different administrator. Hardware virtualization and WSL localhost forwarding must be enabled. Requires access to Microsoft, Ubuntu, GitHub and PyPI. The community installer is not signed by Microsoft or the maintainer.
+Use the [Windows 11 x64 online installer](https://github.com/hazasaki/Freehand-Desktop/releases/download/v0.7.1-rc.2/Freehand-Desktop-Setup.exe) instead of the source ZIP. Run as a **normal Windows user**, not a different administrator. Hardware virtualization and WSL localhost forwarding must be enabled. Requires access to Microsoft, Ubuntu, GitHub and PyPI. The community installer is not signed by Microsoft or the maintainer.
 
 ## What changes
 

@@ -10,7 +10,7 @@ import sys
 import tempfile
 import threading
 
-notes = {'api': 'Hợp đồng dùng trường user_id.', 'test': 'Sẽ kiểm tra user_id rỗng.'}
+notes = {'api': 'The API uses user_id for the café account.', 'test': 'I’ll check for an empty user_id.'}
 binary = Path(sys.argv[1]).resolve()
 barrier = threading.Barrier(2, timeout=10)
 

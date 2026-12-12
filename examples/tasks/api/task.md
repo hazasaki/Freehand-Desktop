@@ -1,1 +1,1 @@
-Đọc mã nguồn repo này. Viết một bản đồ ngắn các điểm vào chính vào docs/agent-map.md. Chỉ sửa tệp đó. Không đổi mã nguồn.
+Map the main entry points of this repository in docs/agent-map.md. Only edit that file. Do not modify application code.

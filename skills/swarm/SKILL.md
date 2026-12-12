@@ -1,6 +1,6 @@
 ---
 name: swarm
-description: Coordinate parallel Freehand agents in Jujutsu workspaces or Git worktrees and exchange messages within a run. Use when the user asks for swarm, nhiều agent, delegation, or when independent scoped tasks benefit from concurrent workers. Show the live Rust board in the conversation sidebar.
+description: Coordinate parallel Freehand agents in Jujutsu workspaces or Git worktrees and exchange messages within a run. Use when the user asks for swarm, multiple agents, delegation, or when independent scoped tasks benefit from concurrent workers. Show the live Rust board in the conversation sidebar.
 ---
 
 # Swarm

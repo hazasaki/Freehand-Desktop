@@ -40,28 +40,28 @@ exec "$runtime/bin/python" -I -c "$1""#,
                 include_str!("bootstrap.py"),
             ])
             .output()
-            .map_err(|_| "Không mở được WSL. Cần cài Ubuntu cho tài khoản Windows này.")?;
+            .map_err(|_| "Could not open WSL. Install Ubuntu for this Windows account.")?;
         if !result.status.success() {
             return Err(
-                "Không khởi động được Freehand trong Ubuntu. Kiểm tra freehand --version và ~/.freehand/web.log.",
+                "Freehand could not start in Ubuntu. Check ~/.freehand/web.log or run Setup again.",
             );
         }
-        let host: serde_json::Value =
-            serde_json::from_slice(&result.stdout).map_err(|_| "Freehand trả về sai định dạng.")?;
+        let host: serde_json::Value = serde_json::from_slice(&result.stdout)
+            .map_err(|_| "Unexpected response from Freehand.")?;
         if host["error"] == "busy" {
             return Err(
-                "Freehand cũ đang có tác vụ hoặc terminal hoạt động. Hãy mở lại khi kết thúc. Không có tác vụ nào bị dừng.",
+                "An earlier version of Freehand is still running a task or terminal. Reopen Desktop when it finishes. No tasks were stopped.",
             );
         }
         if host["error"] == "upgrade" {
             return Err(
-                "Freehand thiếu Swarm hoặc Media. Chạy lại integration/install.py và kiểm tra freehand-tree doctor.",
+                "Swarm or Media is missing. Run Setup again or check freehand-tree doctor.",
             );
         }
         let port = host["port"]
             .as_u64()
             .filter(|p| (1..=65535).contains(p))
-            .ok_or("Sai cổng Freehand.")?;
+            .ok_or("Invalid Freehand port.")?;
         let token = host["token"]
             .as_str()
             .filter(|v| {
@@ -69,7 +69,7 @@ exec "$runtime/bin/python" -I -c "$1""#,
                     && v.bytes()
                         .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
             })
-            .ok_or("Thiếu mã phiên Freehand.")?;
+            .ok_or("Missing Freehand session token.")?;
         Ok(Self {
             origin: format!("http://127.0.0.1:{port}"),
             token: token.into(),
@@ -125,9 +125,10 @@ enum UiEvent {
 }
 fn run() -> Result<(), &'static str> {
     let host = Host::launch()?;
-    let profile = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("Thiếu LOCALAPPDATA.")?)
+    let profile = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA is not set.")?)
         .join("FreehandDesktop/WebView2");
-    std::fs::create_dir_all(&profile).map_err(|_| "Không thể mở hồ sơ Freehand Desktop.")?;
+    std::fs::create_dir_all(&profile)
+        .map_err(|_| "Could not open the Freehand Desktop profile.")?;
     let event_loop = EventLoopBuilder::<UiEvent>::with_user_event().build();
     let icon = image::load_from_memory(include_bytes!("../assets/favicon.png"))
         .unwrap()
@@ -140,7 +141,7 @@ fn run() -> Result<(), &'static str> {
         .with_window_icon(Icon::from_rgba(icon.into_raw(), 256, 256).ok())
         .with_background_color((15, 15, 17, 255))
         .build(&event_loop)
-        .map_err(|_| "Windows không thể tạo cửa sổ.")?;
+        .map_err(|_| "Windows could not create a window.")?;
     let mut context = WebContext::new(Some(profile));
     let proxy = event_loop.create_proxy();
     let activation = event_loop.create_proxy();
@@ -174,7 +175,7 @@ fn run() -> Result<(), &'static str> {
         })
         .with_url(session_url(&host.origin, env::args().nth(1)))
         .build(&window)
-        .map_err(|_| "Không thể khởi tạo Microsoft Edge WebView2 Runtime.")?;
+        .map_err(|_| "Could not start Microsoft Edge WebView2 Runtime.")?;
     let handle = move |event: Event<'_, UiEvent>,
                        _: &tao::event_loop::EventLoopWindowTarget<UiEvent>,
                        flow: &mut ControlFlow| {
@@ -215,12 +216,12 @@ fn run() -> Result<(), &'static str> {
             Event::UserEvent(UiEvent::Folder) => {
                 let selected = rfd::FileDialog::new()
                     .set_parent(&window)
-                    .set_title("Freehand · Chọn thư mục Windows hoặc WSL")
+                    .set_title("Freehand · Choose a Windows or WSL folder")
                     .pick_folder();
                 let value = selected.as_deref().and_then(folder_path);
                 if selected.is_some() && value.is_none() {
                     alert(
-                        "WSL không truy cập được thư mục này. Hãy chọn ổ đĩa cục bộ hoặc thư mục trong Ubuntu.",
+                        "WSL cannot access this folder. Choose a local drive or a folder in Ubuntu.",
                     );
                 }
                 let _ = web.evaluate_script(&format!(
@@ -272,8 +273,8 @@ mod tests {
     #[test]
     fn ubuntu_paths() {
         assert_eq!(
-            folder_path(Path::new(r"\\wsl.localhost\Ubuntu\home\me\đồ án")).unwrap(),
-            "/home/me/đồ án"
+            folder_path(Path::new(r"\\wsl.localhost\Ubuntu\home\me\café project")).unwrap(),
+            "/home/me/café project"
         );
     }
 }

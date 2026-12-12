@@ -215,18 +215,18 @@ impl Board {
         let (members, active) = member_view(tasks, &stamp);
         let (feed, edges) = post_views(&posts, tasks);
         for (file, label, body) in [
-            ("members", "Thành viên", members),
-            ("graph", "Sơ đồ", edges),
-            ("board", "Bảng tin", feed),
+            ("members", "Members", members),
+            ("graph", "Graph", edges),
+            ("board", "Board", feed),
         ] {
             for paused in [false, true] {
                 let suffix = if paused { "-paused" } else { "" };
                 let live = if finished {
-                    "Đã kết thúc"
+                    "Finished"
                 } else if paused {
-                    "Đã tạm dừng hiển thị"
+                    "Display paused"
                 } else {
-                    "Đang theo dõi"
+                    "Live"
                 };
                 let refresh = if finished || paused {
                     ""
@@ -235,9 +235,9 @@ impl Board {
                 };
                 let mut nav = String::new();
                 for (f, l) in [
-                    ("board", "Bảng tin"),
-                    ("members", "Thành viên"),
-                    ("graph", "Sơ đồ"),
+                    ("board", "Board"),
+                    ("members", "Members"),
+                    ("graph", "Graph"),
                 ] {
                     write!(
                         nav,
@@ -248,14 +248,14 @@ impl Board {
                 }
                 if !finished {
                     let (goto, action) = if paused {
-                        ("", "Tiếp tục live")
+                        ("", "Resume live view")
                     } else {
-                        ("-paused", "Tạm dừng")
+                        ("-paused", "Pause")
                     };
                     write!(nav, "<a href='{file}{goto}.html'>{action}</a>").unwrap();
                 }
                 let html = format!(
-                    "<!doctype html><html lang='vi'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>{refresh}<title>{label} · Freehand Swarm</title><style>{CSS}</style><main><div class='over'>FREEHAND / SWARM <span>{live}</span></div><h1>{}</h1><small>Run {}</small><p class='summary'>{active} đang làm · {} worker · {} tin</p><nav aria-label='Góc nhìn swarm'>{nav}</nav><h2>{label}</h2>{body}</main></html>",
+                    "<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>{refresh}<title>{label} · Freehand Swarm</title><style>{CSS}</style><main><div class='over'>FREEHAND / SWARM <span>{live}</span></div><h1>{}</h1><small>Run {}</small><p class='summary'>{active} running · workers: {} · posts: {}</p><nav aria-label='Swarm views'>{nav}</nav><h2>{label}</h2>{body}</main></html>",
                     esc(&self.title),
                     esc(&self.run.file_name().unwrap_or_default().to_string_lossy()),
                     tasks.len(),
@@ -273,7 +273,7 @@ impl Board {
 
 fn member_view(tasks: &[Task], stamp: &[(String, SystemTime)]) -> (String, usize) {
     let mut members = String::from(
-        "<article><b>@coordinator</b><p>Chia việc và tổng hợp kết quả trong cuộc trò chuyện chính.</p></article>",
+        "<article><b>@coordinator</b><p>Assigns tasks and summarizes results in the main conversation.</p></article>",
     );
     let mut active = 0;
     for (t, (status, _)) in tasks.iter().zip(stamp) {
@@ -281,20 +281,20 @@ fn member_view(tasks: &[Task], stamp: &[(String, SystemTime)]) -> (String, usize
         let label = match code {
             "running" => {
                 active += 1;
-                "Đang làm"
+                "Running"
             }
-            "pending" => "Chờ lượt",
-            "paused" => "Tạm dừng",
-            "sleeping" => "Đợi tin",
-            "failed" => "Lỗi",
-            "blocked" => "Bị chặn",
-            "done" => "Đã xong",
-            _ => "Chưa rõ",
+            "pending" => "Pending",
+            "paused" => "Paused",
+            "sleeping" => "Sleeping",
+            "failed" => "Failed",
+            "blocked" => "Blocked",
+            "done" => "Done",
+            _ => "Unknown",
         };
         let h = esc(&handle(&t.name));
         let brief = esc(&t.prompt.chars().take(600).collect::<String>());
         let role = if t.name.rsplit('/').next() == Some("verifier") {
-            "Kiểm định"
+            "Verification"
         } else {
             "Worker"
         };
@@ -302,7 +302,7 @@ fn member_view(tasks: &[Task], stamp: &[(String, SystemTime)]) -> (String, usize
         if let Some(i) = t.parent {
             write!(
                 members,
-                "<small>Phụ thuộc {}</small>",
+                "<small>Depends on {}</small>",
                 esc(&handle(&tasks[i].name))
             )
             .unwrap();
@@ -319,14 +319,16 @@ fn post_views(posts: &[Post], tasks: &[Task]) -> (String, String) {
         *graph.entry((&post.from, &post.to)).or_default() += 1;
     }
     for (i, p) in posts.iter().enumerate().rev().take(RECENT) {
-        write!(feed,"<article><small>#{:03} · {}</small><header><b>{}</b><span aria-label='gửi đến'>→</span><b>{}</b></header><p>{}</p></article>",i+1,clock(p.time),esc(&handle(&p.from)),esc(&handle(&p.to)),esc(&p.text)).unwrap();
+        write!(feed,"<article><small>#{:03} · {}</small><header><b>{}</b><span aria-label='sent to'>→</span><b>{}</b></header><p>{}</p></article>",i+1,clock(p.time),esc(&handle(&p.from)),esc(&handle(&p.to)),esc(&p.text)).unwrap();
     }
     if feed.is_empty() {
-        feed.push_str("<p class='empty'>Chưa có tin nhắn. Các trao đổi trong swarm này sẽ xuất hiện tại đây.</p>");
+        feed.push_str(
+            "<p class='empty'>Messages will appear here when workers post to the board.</p>",
+        );
     }
-    let mut edges = String::from("<h2>Ai trao đổi với ai</h2>");
+    let mut edges = String::from("<h2>Message flow</h2>");
     if graph.is_empty() {
-        edges.push_str("<p class='empty'>Chưa có kết nối qua tin nhắn.</p>");
+        edges.push_str("<p class='empty'>No messages yet.</p>");
     }
     for ((a, b), count) in graph {
         write!(edges,"<article><header><b>{}</b> → <b>{}</b> <span class='badge'>{count} tin</span></header></article>",esc(&handle(a)),esc(&handle(b))).unwrap();

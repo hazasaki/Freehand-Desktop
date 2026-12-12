@@ -36,11 +36,11 @@ pub fn show(
         Err(e) => return Err(e),
     }
     let text = if cfg!(test) {
-        "Kiểm thử thông báo · Freehand Desktop"
+        "Freehand Desktop notification test"
     } else if done {
-        "Đã có phản hồi mới."
+        "Your reply is ready."
     } else {
-        "Lượt làm việc đã dừng. Mở Freehand để kiểm tra."
+        "The task stopped. Open Freehand to check what happened."
     };
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(format!(r#"<toast><visual><binding template="ToastGeneric"><text>Freehand Desktop</text><text>{text}</text></binding></visual></toast>"#)))?;

@@ -2,7 +2,7 @@
 
 `freehand-desktop.exe` is a Rust (Tao + Wry) host for the installed Freehand Web UI. It uses Edge WebView2; no separate browser tab or copied UI bundle.
 
-**Windows 11 x64:** [Download Setup](https://github.com/hazasaki/Freehand-Desktop/releases/download/v0.7.1-rc.1/Freehand-Desktop-Setup.exe) · [Installer details](setup/README.md). Setup provisions a private runtime before launching. The manual build below also supports the existing uv installation when there is no private runtime.
+**Windows 11 x64:** [Download Setup](https://github.com/hazasaki/Freehand-Desktop/releases/download/v0.7.1-rc.2/Freehand-Desktop-Setup.exe) · [Installer details](setup/README.md). Setup provisions a private runtime before launching. The manual build below also supports the existing uv installation when there is no private runtime.
 
 ## Build and install manually
 

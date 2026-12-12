@@ -181,7 +181,7 @@ class Scenarios(unittest.TestCase):
             self.assertEqual(cmd('send','@coordinator',text='Ready to review').returncode,0)
             self.assertIn('Ready to review',cmd('board',run).stdout)
             until(lambda:'Ready to review' in (panel/'board.html').read_text())
-            self.assertIn('1 đang làm', (panel/'board.html').read_text())
+            self.assertIn('1 running', (panel/'board.html').read_text())
             self.assertIn('&lt;script&gt;bad()&lt;/script&gt;', (panel/'board.html').read_text())
             self.assertNotIn('<script>',(panel/'members.html').read_text())
             self.assertIn("http-equiv='refresh'",(panel/'members.html').read_text())
