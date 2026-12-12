@@ -1,0 +1,8 @@
+/target/
+/desktop/target/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.freehand/
+*.log

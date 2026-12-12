@@ -1,0 +1,20 @@
+[package]
+license = "MIT"
+repository = "https://github.com/hazasaki/freehand-swarm"
+name = "freehand-tree"
+version = "0.7.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Run a tree of Freehand tasks in separate Jujutsu workspaces or Git worktrees"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"
+
+[dependencies]
+libc = "0.2.186"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"

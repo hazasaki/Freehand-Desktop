@@ -1,0 +1,82 @@
+/* Swarm inherits the active Freehand palette. Keep the conversation and feed independently scrollable. */
+#swarm-open {border:1px solid var(--hair);border-radius:9px;padding:5px 10px;color:var(--ink);font-weight:600}
+#swarm-open .sw-avatar{width:20px;height:20px}
+#drawer-body:has(> .fh-swarm){padding:0;overflow:hidden;display:flex;flex-direction:column}
+.fh-swarm{--g:clamp(14px,1.55vw,24px);--tint:color-mix(in srgb,var(--violet) 9%,transparent);display:flex;flex-direction:column;flex:1;min-height:0;container-type:inline-size;font:13px/1.5 var(--sans);color:var(--ink);overflow-wrap:anywhere;isolation:isolate}
+.fh-swarm *{min-width:0;box-sizing:border-box}
+.fh-swarm [hidden],.fh-swarm :is(.sw-controls,.sw-notice,.sw-footer,.sw-summary,.sw-presets):empty{display:none}
+.fh-swarm svg{flex:none}
+.fh-swarm :is(button,input,select){font:inherit;font-size:13px;color:inherit;min-height:34px;border-radius:9px;border:1px solid var(--hair);background:var(--raised);padding:6px 10px;max-width:100%}
+.fh-swarm :is(button,select){cursor:pointer}
+.fh-swarm button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:550;transition:background .15s,border-color .15s}
+.fh-swarm button:hover{background:var(--hover);border-color:var(--muted)}
+.fh-swarm :focus-visible,#swarm-open:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.fh-swarm :disabled{opacity:.55;cursor:wait}
+.fh-swarm p{white-space:pre-wrap;margin:5px 0;color:var(--soft);font-size:13.5px;line-height:1.62}
+.fh-swarm :is(time,small){font-size:12px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+.fh-swarm :is(.sw-row,.sw-heading,.sw-strip,.sw-lead,.sw-meta,.sw-actions,.sw-play,.sw-footer form,nav){display:flex;align-items:center;gap:9px}
+.sw-heading{padding:18px var(--g) 10px}
+.sw-heading strong{font-size:18px;letter-spacing:-.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.sw-heading select{font-size:12px;max-width:36%;text-overflow:ellipsis}
+.sw-badge{display:inline-flex;flex:none;align-items:center;gap:6px;line-height:1.65;border-radius:7px;color:var(--state,var(--soft));font-size:11.5px;font-weight:600;padding:2px 8px;background:color-mix(in srgb,currentColor 10%,transparent);text-transform:capitalize}
+.sw-badge:before,.sw-links .sw-row:before{content:'';background:currentColor;width:6px;height:6px;flex:none;border-radius:50%}
+.fh-swarm [data-state=running]{--state:var(--violet)}.fh-swarm [data-state=done]{--state:var(--ok)}
+.fh-swarm :is([data-state=paused],[data-state=sleeping],[data-state=blocked]){--state:var(--amber)}
+.fh-swarm [data-state=failed]{--state:var(--red)}
+.sw-summary{padding:0 var(--g) 6px}
+.sw-progress{display:flex;gap:3px;height:4px;margin:5px 0 8px;overflow:hidden}
+.sw-progress i{background:var(--state,var(--hair));border-radius:4px;flex:1}
+.fh-swarm .sw-strip{flex-wrap:wrap;gap:3px 14px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.sw-strip b{color:var(--soft);font-weight:550}
+.sw-result{margin-top:10px;color:var(--state);font-size:12px;background:color-mix(in srgb,currentColor 7%,transparent);border-radius:8px;padding:7px 11px}
+.sw-result summary{cursor:pointer;font-weight:600}.sw-result p{max-height:110px;overflow:auto}
+.fh-swarm nav{gap:clamp(10px,3.3cqw,24px);padding:0 var(--g);box-shadow:inset 0 -1px var(--hair);flex:none}
+.fh-swarm nav button{padding:12px 0;color:var(--muted);border:0;border-radius:0;background:transparent;font-weight:550}
+.fh-swarm nav button:hover{color:var(--ink);background:transparent}
+.fh-swarm nav button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px var(--violet)}
+.fh-swarm nav button[aria-pressed=true] svg{color:var(--violet)}
+.fh-swarm nav small:not(:empty){border-radius:5px;font-size:11px;background:var(--fill);padding:0 5px}
+.sw-controls{padding:14px var(--g) 0}
+.sw-search{position:relative}.sw-search svg{position:absolute;left:11px;top:10px;color:var(--muted)}
+.fh-swarm .sw-search input{width:100%;background:var(--side);padding:8px 12px 8px 36px}
+.fh-swarm .sw-notice{margin:10px var(--g) 0;font-size:12px;color:var(--soft);border-left:2px solid var(--violet);padding-left:10px;line-height:1.4;max-height:74px;overflow:auto}
+.sw-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px var(--g) 20px}
+.sw-post{display:grid;grid-template-columns:35px minmax(0,1fr);gap:12px;padding:12px 0 16px;position:relative}
+.sw-post:not(:last-child):after{position:absolute;content:'';top:54px;bottom:-5px;left:17px;width:1px;background:var(--hair)}
+.sw-avatar{display:block;flex:none;width:35px;height:35px}
+.sw-row{flex-wrap:wrap}.sw-row>span:not(.sw-avatar,.sw-badge){color:var(--muted)}
+.sw-row>:is(time,small,.sw-badge),.sw-lead small{margin-left:auto}
+.fh-swarm .sw-caption{font-size:11.5px;letter-spacing:.01em}
+.sw-lead{padding:3px 0 14px}
+.sw-member,.sw-group{background:var(--raised);border:1px solid var(--hair);border-radius:14px;padding:15px;margin-bottom:12px}
+.sw-member p{margin:12px 0}.sw-member .sw-row>b{flex:1}
+.fh-swarm .sw-meta{flex-wrap:wrap;gap:5px}
+.sw-meta span,.sw-detail{color:var(--soft);font:11.5px/1.5 var(--mono);padding:3px 6px;border-radius:5px;background:var(--fill)}
+.sw-detail{display:inline-block;margin-top:8px;white-space:pre-wrap}
+.sw-actions{margin-top:12px}.sw-actions button{font-size:12px}.sw-actions button:first-child{margin-right:auto}.sw-actions .sw-danger{color:var(--red)}
+.sw-group,.sw-presets,.sw-empty{display:grid;gap:11px}.sw-group strong{font-size:14px}.sw-group small{color:var(--soft)}
+.sw-fields{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.sw-group label{display:grid;gap:5px;align-content:end;font-size:12px;color:var(--soft)}.sw-group :is(input,select){background:var(--side);color:var(--ink);width:100%;height:36px}
+.sw-presets button{justify-content:flex-start;background:var(--side);font-family:var(--mono);font-size:11.5px;text-align:left}
+.fh-swarm .sw-solid{border:none;background:var(--ink);color:var(--bg);font-weight:600;padding:9px 14px}
+.fh-swarm .sw-solid:hover{background:var(--soft)}
+.sw-footer{padding:12px var(--g);border-top:1px solid var(--hair);background:var(--bg)}
+.sw-footer select{max-width:32%;text-overflow:ellipsis}.sw-footer input,.sw-play input{flex:1}.sw-footer .sw-solid{padding:9px;flex:none}
+.sw-play input{accent-color:var(--violet);border:0;padding:0}
+.sw-map{margin:12px 0 14px;border-radius:14px;background:radial-gradient(var(--hair) 1px,transparent 1px) 0 0/16px 16px,var(--side);border:1px solid var(--hair);overflow:auto}
+.sw-map svg{display:block;width:100%;min-width:365px}.sw-map text{font:600 15px var(--sans)}
+.sw-links .sw-row{padding:10px 0;border-bottom:1px solid var(--hair)}.sw-links .sw-row:before{color:var(--tone);width:8px;height:8px}
+.sw-empty{text-align:center;justify-items:center;max-width:305px;margin:10vh auto;color:var(--soft);font-size:13px}.sw-empty>.sw-avatar{width:56px;height:56px}.sw-empty strong{font-size:17px;color:var(--ink)}.sw-empty button{margin-top:8px}
+@container (max-width:480px){.fh-swarm nav{justify-content:space-between;gap:6px}.fh-swarm nav button{font-size:12px}.fh-swarm nav svg{display:none}.sw-heading strong{font-size:16px}.sw-row time{font-size:11px}.sw-map svg{min-width:0}.sw-map text{font-size:16px}}
+@container (max-width:365px){.fh-swarm nav small{display:none}.fh-swarm .sw-actions,.fh-swarm .sw-lead{flex-wrap:wrap}.sw-fields{grid-template-columns:1fr}.sw-heading select{max-width:27%}.sw-post .sw-row{gap:4px 9px}.sw-post .sw-row time{margin:0}.sw-actions button{padding:5px 7px}}
+@media (prefers-reduced-motion:reduce){.fh-swarm button{transition:none}}
+.fh-media-player{display:block;width:100%;max-height:70vh;margin:1em 0}.file-card .chip{flex:none}
+@media(max-width:600px){
+  #drawer.tabbed:has(.fh-swarm)>header{flex-wrap:nowrap;gap:5px;padding:7px 9px}
+  #drawer.tabbed:has(.fh-swarm) .drawer-tabs{flex:0 1 auto;min-width:0}
+  #drawer.tabbed:has(.fh-swarm) .drawer-tabs button{padding:6px 8px}
+  #drawer.tabbed:has(.fh-swarm) #drawer-title{display:none}
+  #drawer.tabbed:has(.fh-swarm) #drawer-close{margin-left:auto;flex:none}
+  .fh-swarm :is(button,input,select){min-height:40px}
+  .fh-swarm .sw-strip{gap:4px 10px}
+}

@@ -1,0 +1,247 @@
+#![windows_subsystem = "windows"]
+use std::{
+    env,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
+    process::Command,
+};
+use tao::{
+    dpi::LogicalSize,
+    event::{Event, WindowEvent},
+    event_loop::{ControlFlow, EventLoopBuilder},
+    window::{Icon, Theme, UserAttentionType, WindowBuilder},
+};
+use wry::{NewWindowResponse, WebContext, WebViewBuilder};
+
+const NAME: &str = "Freehand Desktop";
+fn wsl() -> Command {
+    let system = PathBuf::from(env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()));
+    let mut cmd = Command::new(system.join("System32/wsl.exe"));
+    cmd.creation_flags(0x08000000)
+        .args(["--distribution", "Ubuntu", "--cd", "~", "--exec"]);
+    cmd
+}
+
+struct Host {
+    origin: String,
+    token: String,
+}
+impl Host {
+    fn launch() -> Result<Self, &'static str> {
+        let result = wsl()
+            .args([
+                "/bin/sh",
+                "-c",
+                r#"exec "$HOME/.local/share/uv/tools/freehand-ai/bin/python" -I -c "$1""#,
+                "freehand-desktop",
+                include_str!("bootstrap.py"),
+            ])
+            .output()
+            .map_err(|_| "Không mở được WSL. Cần cài Ubuntu cho tài khoản Windows này.")?;
+        if !result.status.success() {
+            return Err(
+                "Không khởi động được Freehand trong Ubuntu. Kiểm tra freehand --version và ~/.freehand/web.log.",
+            );
+        }
+        let host: serde_json::Value =
+            serde_json::from_slice(&result.stdout).map_err(|_| "Freehand trả về sai định dạng.")?;
+        if host["error"] == "busy" {
+            return Err(
+                "Freehand cũ đang có tác vụ hoặc terminal hoạt động. Hãy mở lại khi kết thúc. Không có tác vụ nào bị dừng.",
+            );
+        }
+        if host["error"] == "upgrade" {
+            return Err(
+                "Freehand thiếu Swarm hoặc Media. Chạy lại integration/install.py và kiểm tra freehand-tree doctor.",
+            );
+        }
+        let port = host["port"]
+            .as_u64()
+            .filter(|p| (1..=65535).contains(p))
+            .ok_or("Sai cổng Freehand.")?;
+        let token = host["token"]
+            .as_str()
+            .filter(|v| {
+                v.len() >= 20
+                    && v.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+            })
+            .ok_or("Thiếu mã phiên Freehand.")?;
+        Ok(Self {
+            origin: format!("http://127.0.0.1:{port}"),
+            token: token.into(),
+        })
+    }
+    fn init_script(&self) -> String {
+        include_str!("desktop.js")
+            .replace("HOST", &serde_json::json!(self.origin).to_string())
+            .replace("AUTH", &serde_json::json!(self.token).to_string())
+    }
+}
+fn local_page(url: &str, origin: &str) -> bool {
+    url.strip_prefix(origin)
+        .is_some_and(|path| path == "/" || path.starts_with("/#"))
+}
+fn session_url(origin: &str, session: Option<String>) -> String {
+    match session.filter(|id| {
+        !id.is_empty()
+            && id.len() <= 100
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    }) {
+        Some(id) => format!("{origin}/#{id}"),
+        None => format!("{origin}/"),
+    }
+}
+fn folder_path(path: &Path) -> Option<String> {
+    let path = path.to_str()?;
+    let path = path.strip_prefix(r"\\?\").unwrap_or(path);
+    for prefix in [
+        r"\\wsl.localhost\Ubuntu\",
+        r"\\wsl$\Ubuntu\",
+        r"UNC\wsl.localhost\Ubuntu\",
+    ] {
+        if let Some(relative) = path.strip_prefix(prefix) {
+            return Some(format!("/{}", relative.replace('\\', "/")));
+        }
+    }
+    let converted = wsl().args(["/usr/bin/wslpath", "-u", path]).output().ok()?;
+    let value = String::from_utf8(converted.stdout).ok()?;
+    (converted.status.success() && value.starts_with('/'))
+        .then(|| value.trim_end_matches(['\r', '\n']).to_owned())
+}
+#[derive(Debug)]
+enum UiEvent {
+    Folder,
+    Focus,
+    Attention,
+}
+fn run() -> Result<(), &'static str> {
+    let host = Host::launch()?;
+    let profile = PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("Thiếu LOCALAPPDATA.")?)
+        .join("FreehandDesktop/WebView2");
+    std::fs::create_dir_all(&profile).map_err(|_| "Không thể mở hồ sơ Freehand Desktop.")?;
+    let event_loop = EventLoopBuilder::<UiEvent>::with_user_event().build();
+    let icon = image::load_from_memory(include_bytes!("../assets/favicon.png"))
+        .unwrap()
+        .into_rgba8();
+    let window = WindowBuilder::new()
+        .with_title(NAME)
+        .with_theme(Some(Theme::Dark))
+        .with_inner_size(LogicalSize::new(1350., 850.))
+        .with_min_inner_size(LogicalSize::new(580., 460.))
+        .with_window_icon(Icon::from_rgba(icon.into_raw(), 256, 256).ok())
+        .with_background_color((15, 15, 17, 255))
+        .build(&event_loop)
+        .map_err(|_| "Windows không thể tạo cửa sổ.")?;
+    let mut context = WebContext::new(Some(profile));
+    let proxy = event_loop.create_proxy();
+    let origin = host.origin.clone();
+    let allowed = origin.clone();
+    let web = WebViewBuilder::new_with_web_context(&mut context)
+        .with_background_color((15, 15, 17, 255))
+        .with_initialization_script(host.init_script())
+        .with_navigation_handler(move |url| local_page(&url, &allowed))
+        .with_new_window_req_handler(|url, _| {
+            if url.starts_with("https://") || url.starts_with("http://") {
+                let _ = open::that_detached(url);
+            }
+            NewWindowResponse::Deny
+        })
+        .with_ipc_handler(move |req| {
+            if !local_page(&req.uri().to_string(), &origin) {
+                return;
+            }
+            let event = match req.body().as_str() {
+                "pickFolder" => UiEvent::Folder,
+                "attention" => UiEvent::Attention,
+                "focus" => UiEvent::Focus,
+                _ => return,
+            };
+            let _ = proxy.send_event(event);
+        })
+        .with_url(session_url(&host.origin, env::args().nth(1)))
+        .build(&window)
+        .map_err(|_| "Không thể khởi tạo Microsoft Edge WebView2 Runtime.")?;
+    let handle = move |event: Event<'_, UiEvent>,
+                       _: &tao::event_loop::EventLoopWindowTarget<UiEvent>,
+                       flow: &mut ControlFlow| {
+        *flow = ControlFlow::Wait;
+        match event {
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => *flow = ControlFlow::Exit,
+            Event::UserEvent(UiEvent::Focus) => {
+                window.set_minimized(false);
+                window.set_focus();
+            }
+            Event::UserEvent(UiEvent::Attention) => {
+                window.request_user_attention(Some(UserAttentionType::Informational))
+            }
+            Event::UserEvent(UiEvent::Folder) => {
+                let selected = rfd::FileDialog::new()
+                    .set_parent(&window)
+                    .set_title("Freehand · Chọn thư mục Windows hoặc WSL")
+                    .pick_folder();
+                let value = selected.as_deref().and_then(folder_path);
+                if selected.is_some() && value.is_none() {
+                    alert(
+                        "WSL không truy cập được thư mục này. Hãy chọn ổ đĩa cục bộ hoặc thư mục trong Ubuntu.",
+                    );
+                }
+                let _ = web.evaluate_script(&format!(
+                    "window.onFolderPicked?.({})",
+                    serde_json::json!(value)
+                ));
+            }
+            _ => {}
+        }
+    };
+    event_loop.run(handle);
+}
+fn alert(msg: &str) {
+    rfd::MessageDialog::new()
+        .set_title(NAME)
+        .set_description(msg)
+        .set_level(rfd::MessageLevel::Error)
+        .show();
+}
+fn main() {
+    if let Err(message) = run() {
+        alert(message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_trusted_shell() {
+        let host = "http://127.0.0.1:123";
+        assert!(local_page(
+            &session_url(host, Some("2026-test".into())),
+            host
+        ));
+        for url in [
+            "http://127.0.0.1:1234/",
+            "http://127.0.0.1:123@other/",
+            "http://127.0.0.1:123/api/preview",
+            "file:///test",
+        ] {
+            assert!(!local_page(url, host));
+        }
+        assert_eq!(
+            session_url(host, Some("?token=x".into())),
+            format!("{host}/")
+        );
+    }
+    #[test]
+    fn ubuntu_paths() {
+        assert_eq!(
+            folder_path(Path::new(r"\\wsl.localhost\Ubuntu\home\me\đồ án")).unwrap(),
+            "/home/me/đồ án"
+        );
+    }
+}

@@ -1,0 +1,181 @@
+"""Install the version-pinned native Freehand Web adapter, preserving original package files."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from swarm_icons import marks
+
+HERE = Path(__file__).resolve().parent
+cli = Path(shutil.which('freehand')).resolve()
+if subprocess.check_output([cli, '--version'], text=True).strip() != 'freehand 0.1.5':
+    raise SystemExit('Adapter targets freehand 0.1.5; refusing to modify another release.')
+python = cli.parent / 'python'
+root = Path(subprocess.check_output([python, '-c','import freehand;print(freehand.__path__[0])'],text=True).strip())
+binpath = str(Path(shutil.which('freehand-tree')).resolve())
+
+def edit(text, old, new):
+    if text.count(old) != 1: raise SystemExit('Unexpected Freehand source; refused to patch.')
+    return text.replace(old, new)
+
+server = (root/'server.py').read_text()
+if '# freehand-tree native adapter v1' not in server:
+    mark='    def get(self, path: str, query: dict[str, str]) -> None:'
+    code='''    # freehand-tree native adapter v1. Called only from authenticated GET/POST routes.
+    def swarm_data(self, sid, action, data):
+        folder = self.hub.controller(sid).dir
+        body = json.dumps(data, ensure_ascii=False).encode()
+        if len(body) > 4096:
+            raise ApiError(413, "Swarm settings are too large.")
+        def invoke():
+            return subprocess.run([BINARY, action], input=body, cwd=folder, capture_output=True, timeout=8)
+        if action == "native-route":
+            with self.hub.lock:
+                result = invoke()
+        else:
+            result = invoke()
+        if result.returncode:
+            raise ApiError(400, result.stderr.decode(errors="replace")[:400] or "Swarm data unavailable.")
+        return json.loads(result.stdout)
+
+'''.replace('BINARY',repr(binpath))
+    server=edit(server,mark,code+mark)
+    mark='        if parts == ["api", "ticket"]:'
+    server=edit(server,mark,'''        if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "swarm":
+            self.json(self.swarm_data(parts[2], "native-state", {"run": query.get("run", "")}))
+            return
+'''+mark)
+    mark='        if parts == ["api", "model-icons"]:'
+    server=edit(server,mark,'''        if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "swarm":
+            return self.swarm_data(parts[2], "native-route", data)
+'''+mark)
+compile(server, 'server.py', 'exec')
+index=(root/'web/index.html').read_text();panels=(root/'web/panels.js').read_text()
+if '/swarm.js' not in index:
+    index=edit(index,'</head>','<link rel="stylesheet" href="/swarm.css">\n</head>')
+    index=edit(index,'</body>','<script src="/swarm.js"></script>\n</body>')
+if 'window.freehandSwarm' not in panels:
+    panels=edit(panels,'["preview", "Preview", "预览"]];','["preview", "Preview", "预览"], ["swarm", "Swarm", "Swarm"]];')
+    panels=edit(panels,'    keep("freehand.panelTab", key);','    keep("freehand.panelTab", key);\n    if (key === "swarm") return window.freehandSwarm.open();')
+    panels=edit(panels,'const shows = { changes:','const shows = { swarm: Boolean(sid), changes:')
+app=(root/'web/app.js').read_text()
+if '# freehand media: authenticated binary' not in server:
+    mark='    def do_POST(self) -> None:'
+    code=(HERE/'media_handler.py.inc').read_text().replace('BINARY',repr(binpath))
+    server=edit(server,mark,code+mark)
+    server=edit(server,'WEB = Path(__file__)', 'MEDIA_LIMIT = threading.BoundedSemaphore(4)\nWEB = Path(__file__)')
+    mark='        if not self.allowed(changing=True):'
+    server=edit(server,mark,'''        upload = re.fullmatch(r"/api/sessions/([a-zA-Z0-9_-]+)/media/([a-z0-9]{2,4})", urllib.parse.urlsplit(self.path).path)
+        if upload:
+            try:
+                self.media_upload(*upload.groups())
+            except ApiError as exc:
+                self.json(exc.payload, exc.status)
+            except (BrokenPipeError, ConnectionResetError, TimeoutError):
+                self.close_connection = True
+            except Exception as exc:
+                self.json(unexpected(exc), 500)
+            return
+'''+mark)
+    mark='        if parts == ["api", "ticket"]:'
+    server=edit(server,mark,'''        if len(parts) == 5 and parts[:2] == ["api", "sessions"] and parts[3] == "media":
+            self.media_stream(parts[2], parts[4])
+            return
+'''+mark)
+    # A short-lived playback ticket grants exactly one file, never all uploads.
+    server=edit(server,'        if scope == "/api/workbench/bootstrap.js":', '''        if "/media/" in scope:
+            return path == scope
+        if scope == "/api/workbench/bootstrap.js":''')
+    server=edit(server,'            if not (scope == "/api/workbench/bootstrap.js"', '''            if not (re.fullmatch(r"/api/sessions/[a-zA-Z0-9_-]+/media/[0-9a-f]{32}\\.[a-z0-9]{2,4}", scope)
+                    or scope == "/api/workbench/bootstrap.js"''')
+if '/media.js' not in index:
+    index=edit(index,'<script src="/app.js">','<script src="/media.js"></script>\n<script src="/app.js">')
+    app=edit(app,'function attach(files, asPaths = false) {','function attachReady(files, asPaths = false) {')
+    app=edit(app,'    const image = /^image\\/(png|jpeg|gif|webp)$/.test(file.type);','''    if (!path && isSwarmMedia(file)) { uploadMedia(file,key,texts); continue; }
+    const image = /^image\\/(png|jpeg|gif|webp)$/.test(file.type);''')
+    app=edit(app,'read.error || "Reading contents…"','read.error || read.progress || "Reading contents…"')
+    app=edit(app,'      read.cancelled = true;', '      read.cancelled = true; read.abort?.();')
+    app=edit(app,'    chip.append(remove);\n    box.append(chip);\n  }\n}', '    read.label = chip.querySelector("small");\n    chip.append(remove);\n    box.append(chip);\n  }\n}')
+    app=edit(app,'  caption.append(type, info, remove);','''  if (file.media) {
+    meta.firstChild.textContent='Uploaded';
+    const play=el('button','chip','Play');play.type='button';
+    play.onclick=()=>playMedia(view.session,file.media).catch(e=>toast(e.message));
+    caption.append(type, info,play,remove);
+  } else caption.append(type, info, remove);''')
+    app=edit(app,'function previewFile(sid, path) {\n  if (sid !== view.session) return;', '''function previewFile(sid, path) {
+  if (sid !== view.session) return;
+  const media=path.match(/\\/media\\/([a-f0-9]{32}\\.[a-z0-9]{2,4})$/);
+  if(media && path.includes('/'+sid+'/media/')) {playMedia(sid,media[1]).catch(e=>toast(e.message));return;}''')
+    app=edit(app, 'only images and text files go with a message here.', 'this format is not supported here.')
+    app=edit(app, '  if (view.sending) return;                           // prevent duplicate turns', '  if (view.sending || preparingMedia) return;         // prevent duplicate turns')
+    index=edit(index, 'Add images or files (or paste, or drop them here)', 'Add video, audio, images or text (or drop files here)')
+compile(server,'server.py','exec')
+changes={'server.py':server,'web/app.js':app,'web/index.html':index,'web/panels.js':panels}
+wb=(root/'workbench.py').read_text()
+ui=(root/'web/workbench.js').read_text()
+jjbin=shutil.which('jj')
+if not jjbin: raise SystemExit('Install jj in WSL first.')
+if 'def jj_root(' not in wb:
+    mark='def git_root(cwd: Path) -> Path:'
+    wb=edit(wb,mark,(HERE/'jj_workbench.py.inc').read_text().replace('JJ_BINARY',repr(jjbin))+mark)
+    mark='            return gitflow.summary(cwd, pr=data.get("pr") != "0")'
+    wb=edit(wb,mark,'            if jj_root(cwd): return {"repo": False, "jj": True}\n'+mark)
+    wb=edit(wb,'            return git_status(cwd)','            root = jj_root(cwd)\n            return jj_panel(cwd, root) if root else git_status(cwd)')
+    mark='            self.idle_folder(cwd)\n            root = git_root(cwd)'
+    wb=edit(wb,mark,'''            self.idle_folder(cwd)
+            if jj_root(cwd) or data.get('action') == 'jj-init':
+                return jj_action(cwd, data)
+            root = git_root(cwd)''')
+    wb=edit(wb,'if path.name == ".git" or not','if path.name in (".git", ".jj") or not')
+    compile(wb,'workbench.py','exec')
+if 'Commit with Jujutsu' not in ui:
+    mark='      const content = el("div", "git-content"), tabs = el("div", "wb-tabs");'
+    ui=edit(ui,mark,(HERE/'jj_panel.js.inc').read_text()+mark)
+    mark='        [tr("Open in editor", "在编辑器中打开"), () => guard(() => editor(".", 1, sid))()],'
+    ui=edit(ui,mark,'''        ["Use Jujutsu…", guard(async () => {
+          if (await confirmDialog('Use Jujutsu?', 'Initialize jj in this clean, trusted repository. Git history and .git are retained. No push.', 'Use Jujutsu')) {
+            await post('git',{action:'jj-init',confirm:true},sid);
+            if(active(body)) { await open('git'); window.freehandPanels.refresh(); }
+          }
+        })],
+'''+mark)
+if 'summary?.jj' not in panels:
+    panels=edit(panels,'    panelToggle.disabled = false;', '''    panelToggle.disabled = false;
+    const vcsTab = document.querySelector('.drawer-tabs [data-panel="git"]');
+    if (vcsTab) vcsTab.textContent = summary?.jj ? 'Jujutsu' : 'Git';''')
+    panels=edit(panels,'git: Boolean(summary?.repo)', 'git: Boolean(summary?.jj || summary?.repo)')
+changes.update({'workbench.py':wb, 'web/workbench.js':ui, 'web/panels.js':panels})
+for name in ['swarm.js','swarm.css','media.js']:
+    path=root/'web'/name
+    if path.exists() and name=='swarm.js' and 'window.freehandSwarm' not in path.read_text():raise SystemExit('Conflicting installed swarm.js')
+    changes['web/'+name]=(HERE/name).read_text()
+for name, icon in marks(root/'web/favicon.svg'):
+    path = root/'web'/name
+    if path.exists() and '<title>Freehand Swarm · ' not in path.read_text():
+        raise SystemExit(f'Conflicting installed {name}')
+    changes['web/'+name] = icon
+changes={k:v for k,v in changes.items() if not (root/k).exists() or (root/k).read_text()!=v}
+for key,text in changes.items():
+    if key.endswith('.js'):subprocess.run(['node','--check'],input=text,text=True,check=True)
+if not changes:print('Native adapter already installed.');raise SystemExit()
+base=Path.home()/'.local/state/freehand-tree-backups';base.mkdir(parents=True,exist_ok=True)
+backup=Path(tempfile.mkdtemp(dir=base)); added=[]
+for rel in changes:
+    path=root/rel
+    if path.exists():
+        target=backup/rel;target.parent.mkdir(exist_ok=True,parents=True);shutil.copy2(path,target)
+    else:added.append(rel)
+(backup/'manifest.json').write_text(json.dumps(dict(root=str(root),created=added,changed=list(changes))))
+written=[]
+try:
+    for rel,text in changes.items():
+        p=root/rel
+        with tempfile.NamedTemporaryFile(dir=p.parent,delete=False) as f:f.write(text.encode())
+        os.chmod(f.name,0o644);os.replace(f.name,p);written.append(rel)  # never edit uv hardlinks in-place
+except BaseException:
+    for rel in reversed(written):
+        if rel in added:(root/rel).unlink()
+        else:os.replace(backup/rel,root/rel)
+    raise
+print('Installed native panel. Backup:',backup)
