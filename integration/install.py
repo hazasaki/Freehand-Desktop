@@ -197,11 +197,8 @@ if 'if (view.replaying) return; // batch history' not in app:
 if 'node.isConnected && !selected.isCollapsed' not in app:
     app=edit(app, 'if (!selected.isCollapsed && node.contains(selected.anchorNode))',
              'if (node.isConnected && !selected.isCollapsed && node.contains(selected.anchorNode))')
-# WebView2 injects this bridge before the page loads. Keep the web intro unchanged.
-splash=(root/'web/splash.js').read_text()
-if 'if (window.freehandDesktop) return;' not in splash:
-    splash=edit(splash, '  const KEY = "freehand.splashed";',
-                '  if (window.freehandDesktop) return;\n  const KEY = "freehand.splashed";')
+# Restore the stock splash on upgrades from the fast-start build.
+splash=(root/'web/splash.js').read_text().replace('  if (window.freehandDesktop) return;\n', '')
 
 # Match images to the raw journal before rewinds without parsing the journal twice.
 export=(root/'export.py').read_text()
@@ -211,6 +208,17 @@ if 'def timeline(d: Path, *, events=' not in export:
                 '    for e in _timeline(d, journal(d) if events is None else events):')
     export=edit(export,'def _timeline(d: Path) ->', 'def _timeline(d: Path, events) ->')
     export=edit(export,'    for ev in journal(d):', '    for ev in events:')
+# A non-BMP character otherwise expands the whole journal into a 4-byte string.
+# Decode records separately. Only old truncated records need transcript recovery.
+if 'lines = (d / "log" / "journal.jsonl").read_bytes()' not in export:
+    export=edit(export, 'lines = (d / "log" / "journal.jsonl").read_text(encoding="utf-8").splitlines()',
+                'lines = (d / "log" / "journal.jsonl").read_bytes().splitlines()')
+    export=edit(export, '    known = _known_calls(d)\n    for ev in events:\n        kind = ev.get("kind")','''    known = None
+    for ev in events:
+        kind = ev.get("kind")
+        if known is None and ((kind == "assistant" and len(str(ev.get("text", ""))) == OLD_TEXT_CUT)
+                              or (kind == "tool_call" and len(str(ev.get("args") or "")) == 3000)):
+            known = _known_calls(d)''')
 if 'def events_with_pictures()' not in control:
     control=edit(control,'''    for ev in export.journal(d):
         if ev.get("kind") == "user" and int(ev.get("images") or 0):
@@ -223,6 +231,29 @@ if 'def events_with_pictures()' not in control:
             yield ev
 
     for e in export.timeline(d, events=events_with_pictures()):''')
+# Start at a complete user turn, after applying rewinds but before reading tool files.
+# Original default history is still used for export, rewind and explicit full views.
+if 'earlier: list[str]' not in control:
+    control=edit(control,'def history(d: Path) ->', 'def history(d: Path, *, earlier: list[str] | None = None) ->')
+    control=edit(control, '    for e in export.timeline(d, events=events_with_pictures()):',
+                 (HERE/'recent_history.py.inc').read_text().rstrip())
+if 'earlier=earlier' not in server:
+    server=edit(server,'            self.json({"state": c.state(), "history": history(c.dir),','''            earlier = [] if query.get("recent") == "1" else None
+            self.json({"state": c.state(), "history": history(c.dir, earlier=earlier),
+                       **({"earlier": earlier} if earlier else {}),''')
+if 'let sessionFetch' not in app:
+    app=edit(app,'async function api(path, body) {','async function api(path, body, signal) {')
+    app=edit(app,'    response = await fetch(path, options);','    response = await fetch(path, { ...options, signal });')
+    app=edit(app,'let sessionLoad = 0;', 'let sessionFetch;\nlet sessionLoad = 0;')
+    app=edit(app,'function stopListening() {', 'function stopListening() {\n  sessionFetch?.abort();')
+    app=edit(app, 'async function openSession(id, carry = false) {',
+             'async function openSession(id, carry = false, beforeTurn = null) {')
+    app=edit(app,'    data = await api(`/api/sessions/${id}`);','''    sessionFetch = new AbortController();
+    const recent = desktop && beforeTurn === null ? "?recent=1" : "";
+    data = await api(`/api/sessions/${id}${recent}`, undefined, sessionFetch.signal);''')
+    app=edit(app, '  drawHistory(data.history, atWork(data.state));',
+             (HERE/'recent_history.js.inc').read_text().rstrip())
+    app=edit(app,'  log.classList.add("arriving");', '  if (!desktop) log.classList.add("arriving");')
 compile(control,'control.py','exec')
 compile(export,'export.py','exec')
 if '/studio.js' not in index:
