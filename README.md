@@ -2,15 +2,27 @@
 
 [Tiếng Việt](README.vi.md) · [Windows Desktop](desktop/README.md) · [Example tasks](examples/tasks)
 
+## Installation
+
+**[Download Freehand Desktop Setup · Windows 11 x64 (preview)](https://github.com/hazasaki/Freehand-Desktop/releases/download/v0.7.1-rc.1/Freehand-Desktop-Setup.exe)** · [Release notes & SHA-256](https://github.com/hazasaki/Freehand-Desktop/releases/tag/v0.7.1-rc.1)
+
+1. Close Freehand Desktop after finishing work. Run `Freehand-Desktop-Setup.exe` as your normal Windows user and click **Install**. No terminal, Rust, Node.js or Visual Studio needed.
+2. If prompted, confirm the installation of Microsoft WebView2, WSL 2, Ubuntu or Ubuntu utilities. If Windows needs a restart, restart and **open the same installer again**. Follow Ubuntu's prompts to choose a Linux user and password if needed. Password input is invisible.
+3. Click **Finish**, then sign in or configure your AI provider in FreeHand. No account or API keys are bundled.
+
+This **unsigned online installer** needs internet access and hardware virtualization. Windows may warn about an unknown publisher. Verify the [release checksum](https://github.com/hazasaki/Freehand-Desktop/releases/tag/v0.7.1-rc.1); do not disable Windows security. Tested with existing WSL 2 Ubuntu, not a factory-fresh PC. [What gets installed / uninstall](desktop/setup/README.md).
+
+## What's included
+
 A Windows desktop app and Rust multi-agent extension for [Microsoft FreeHand](https://github.com/microsoft/FreeHand), **not an official Microsoft release**. Run independent coding agents side by side, let a child task inherit its parent's commit, and verify the combined result before deciding what to merge.
 
 - **Rust CLI** (`freehand-tree` 0.7.0) for Linux/WSL. Each worker gets a separate Jujutsu workspace or Git worktree. The default is two concurrent workers, with a limit of 16 per run and 128 tasks.
-- **Optional Web adapter** for `freehand-ai==0.1.5` only. Swarm adds a shared board, worker controls, a replayable communication graph and per-task model/effort settings. The adapter also adds local video/audio attachments and a Jujutsu panel.
-- **Optional Windows desktop host** (0.2.0): Rust + WebView2 with the same Web UI served by FreeHand in WSL Ubuntu. It is not a standalone model or a replacement Python backend.
+- **Web adapter** for `freehand-ai==0.1.5` only. Swarm adds a shared board, worker controls, a replayable communication graph and per-task model/effort settings. The adapter also adds local video/audio attachments and a Jujutsu panel.
+- **Windows desktop host** (0.2.0): Rust + WebView2 with the same Web UI served by FreeHand in WSL Ubuntu. It is not a standalone model or a replacement Python backend.
 
-## Installation
+## Build from source
 
-Source release. Use Linux or Ubuntu in WSL2. Install stable Rust (1.89+), Python 3.10+, [uv](https://docs.astral.sh/uv/), Git 2.38+, Bash, util-linux (`setpriv`), `/bin/kill`, `curl` and `ss` (iproute2). Configure your Git identity for commits. For the full Web adapter also install [Jujutsu](https://docs.jj-vcs.dev/) (tested with `jj` 0.48.0) and Node.js 20+ for JS syntax checks.
+For developers only. Use Linux or Ubuntu in WSL2. Install stable Rust (1.89+), Python 3.10+, [uv](https://docs.astral.sh/uv/), Git 2.38+, Bash, util-linux (`setpriv`), `/bin/kill`, `curl` and `ss` (iproute2). Configure your Git identity for commits. For the full Web adapter also install [Jujutsu](https://docs.jj-vcs.dev/) (tested with `jj` 0.48.0) and Node.js 20+ for JS syntax checks.
 
 ```bash
 git clone https://github.com/hazasaki/Freehand-Desktop.git

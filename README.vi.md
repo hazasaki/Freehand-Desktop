@@ -1,6 +1,16 @@
 # Freehand Desktop · Hướng dẫn tiếng Việt
 
-[Cài đặt](README.md#installation) · [Windows Desktop](desktop/README.md)
+**[Tải Freehand Desktop cho Windows 11 x64 · Bản thử nghiệm](https://github.com/hazasaki/Freehand-Desktop/releases/download/v0.7.1-rc.1/Freehand-Desktop-Setup.exe)** · [Ghi chú và SHA-256](https://github.com/hazasaki/Freehand-Desktop/releases/tag/v0.7.1-rc.1)
+
+1. Đợi công việc kết thúc và đóng Freehand Desktop cũ. Mở `Freehand-Desktop-Setup.exe` bằng tài khoản Windows thường → **Install**. Không cần gõ lệnh hay cài Rust, Node.js và Visual Studio.
+2. Nếu máy còn thiếu WebView2, WSL 2, Ubuntu hay công cụ Ubuntu, xác nhận khi Setup hỏi. Nếu Windows cần khởi động lại, **mở lại chính file Setup** sau khi khởi động. Nếu Ubuntu hỏi, tự đặt tên và mật khẩu Linux (lúc gõ mật khẩu sẽ không hiện ký tự).
+3. Nhấn **Finish** và đăng nhập hoặc cấu hình nhà cung cấp AI của bạn trong FreeHand. Không kèm tài khoản, API key hay quota.
+
+Cần mạng và máy bật ảo hóa. File chưa ký số, Windows có thể cảnh báo nhà phát hành chưa xác định. Hãy đối chiếu SHA-256, không tắt bảo mật Windows. Đã thử trên máy có sẵn Ubuntu WSL 2, chưa thử từ Windows trắng. Gỡ ứng dụng trong **Settings → Apps → Installed apps** sẽ giữ lại Ubuntu, backend Linux, dự án và lịch sử chat.
+
+## Dành cho người phát triển
+
+[Build từ mã nguồn](README.md#build-from-source) · [Windows Desktop](desktop/README.md)
 
 CLI Rust cho Linux/WSL để giao việc cho nhiều phiên Freehand trong cùng một repo. **Mỗi nhiệm vụ có một phiên, một workspace Jujutsu hoặc worktree Git riêng.** CLI không cần daemon hay MCP server. Panel native dùng adapter cài vào Freehand Web 0.1.5. Freehand có thể gọi tool qua Bash như người dùng terminal.
 

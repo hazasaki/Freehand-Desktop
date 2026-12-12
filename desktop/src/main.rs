@@ -32,7 +32,9 @@ impl Host {
             .args([
                 "/bin/sh",
                 "-c",
-                r#"exec "$HOME/.local/share/uv/tools/freehand-ai/bin/python" -I -c "$1""#,
+                r#"runtime="$HOME/.local/share/freehand-desktop/current"
+if [ ! -x "$runtime/bin/python" ]; then runtime="$HOME/.local/share/uv/tools/freehand-ai"; fi
+exec "$runtime/bin/python" -I -c "$1""#,
                 "freehand-desktop",
                 include_str!("bootstrap.py"),
             ])

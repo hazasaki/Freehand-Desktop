@@ -2,7 +2,9 @@
 
 `freehand-desktop.exe` is a Rust (Tao + Wry) host for the installed Freehand Web UI. It uses Edge WebView2; no separate browser tab or copied UI bundle.
 
-## Build and install
+**Windows 11 x64:** [Download Setup](https://github.com/hazasaki/Freehand-Desktop/releases/download/v0.7.1-rc.1/Freehand-Desktop-Setup.exe) · [Installer details](setup/README.md). Setup provisions a private runtime before launching. The manual build below also supports the existing uv installation when there is no private runtime.
+
+## Build and install manually
 
 Needs Windows 10/11 with WebView2 Runtime, Rust MSVC and Windows SDK, WSL distro `Ubuntu`, Freehand 0.1.5 installed via uv (`~/.local/share/uv/tools/freehand-ai`) with the adjacent freehand-tree 0.7 Swarm + Media adapter installed. Keep the Windows build outside the Linux worktree; copy Cargo.toml, Cargo.lock, build.rs, src/, assets/ and install.ps1 to a Windows folder. In Windows PowerShell there:
 

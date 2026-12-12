@@ -1,5 +1,6 @@
 """Install the version-pinned native Freehand Web adapter, preserving original package files."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -156,8 +157,16 @@ for name, icon in marks(root/'web/favicon.svg'):
         raise SystemExit(f'Conflicting installed {name}')
     changes['web/'+name] = icon
 changes={k:v for k,v in changes.items() if not (root/k).exists() or (root/k).read_text()!=v}
-for key,text in changes.items():
-    if key.endswith('.js'):subprocess.run(['node','--check'],input=text,text=True,check=True)
+# Setup carries hashes of the patched JS validated by Node on the build machine.
+manifest = HERE / 'js.sha256.json'
+checked = json.loads(manifest.read_text()) if manifest.is_file() else None
+for key, text in changes.items():
+    if not key.endswith('.js'):
+        continue
+    if checked is None:
+        subprocess.run(['node', '--check'], input=text, text=True, check=True)
+    elif checked.get(key) != hashlib.sha256(text.encode()).hexdigest():
+        raise SystemExit(f'Unexpected JavaScript in {key}; refusing to install.')
 if not changes:print('Native adapter already installed.');raise SystemExit()
 base=Path.home()/'.local/state/freehand-tree-backups';base.mkdir(parents=True,exist_ok=True)
 backup=Path(tempfile.mkdtemp(dir=base)); added=[]

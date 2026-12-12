@@ -1,11 +1,12 @@
 """Use the installed Freehand launcher; only the parent process reads stdout."""
-import json, os, fcntl, http.client
+import json, os, sys, fcntl, http.client
 from pathlib import Path
 from urllib.parse import urlsplit
 from freehand import daemon
 
 home = Path.home()
-os.environ['PATH'] = ':'.join([str(home / '.cargo/bin'), str(home / '.local/bin'),
+(home / '.freehand').mkdir(mode=0o700, exist_ok=True)
+os.environ['PATH'] = ':'.join([str(Path(sys.executable).parent.resolve()), str(home / '.cargo/bin'), str(home / '.local/bin'),
     str(home / '.freehand/bin'), os.environ['PATH']])
 for key in ('FREEHAND_SESSION', 'FREEHAND_TREE_RUN', 'FREEHAND_TREE_TASK'):
     os.environ.pop(key, None)
