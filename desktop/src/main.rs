@@ -120,7 +120,8 @@ fn folder_path(path: &Path) -> Option<String> {
 #[derive(Debug)]
 enum UiEvent {
     Pet(bool),
-    PausePet,
+    Interact(pet::Action),
+    Theme(Option<Theme>),
     Check(bool),
     Checked(bool, Result<Option<update::Release>, &'static str>),
     Installed(bool),
@@ -129,6 +130,35 @@ enum UiEvent {
     Attention,
     Notice(String, bool),
     OpenSession(String),
+}
+// Keep native Snap, system menus and keyboard handling. Older Windows builds
+// without caption colors still get the standard light/dark title bar.
+fn caption(window: &tao::window::Window, theme: Option<Theme>) {
+    use tao::platform::windows::WindowExtWindows;
+    use windows::Win32::{
+        Foundation::HWND,
+        Graphics::Dwm::{DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DwmSetWindowAttribute},
+    };
+    window.set_theme(theme);
+    // COLORREF is 0x00BBGGRR. Match --bg and --ink from FreeHand's app.css.
+    let (bg, ink) = match theme {
+        Some(Theme::Dark) => (0x110f0f_u32, 0xefeded_u32),
+        Some(Theme::Light) => (0xffffff, 0x1b1818),
+        _ => (u32::MAX, u32::MAX), // DWMWA_COLOR_DEFAULT for high contrast
+    };
+    let hwnd = HWND(window.hwnd() as _);
+    for (attr, color) in [(DWMWA_CAPTION_COLOR, bg), (DWMWA_TEXT_COLOR, ink)] {
+        // SAFETY: This is the live Tao window on its owning thread. Both attributes
+        // synchronously read one COLORREF, and color lives through the call.
+        let _ = unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                attr,
+                std::ptr::from_ref(&color).cast(),
+                size_of::<u32>() as u32,
+            )
+        };
+    }
 }
 fn run() -> Result<(), &'static str> {
     let host = Host::launch()?;
@@ -142,7 +172,6 @@ fn run() -> Result<(), &'static str> {
         .into_rgba8();
     let window = WindowBuilder::new()
         .with_title(NAME)
-        .with_theme(Some(Theme::Dark))
         .with_inner_size(LogicalSize::new(1350., 850.))
         .with_min_inner_size(LogicalSize::new(580., 460.))
         .with_window_icon(Icon::from_rgba(icon.into_raw(), 256, 256).ok())
@@ -170,6 +199,9 @@ fn run() -> Result<(), &'static str> {
                 return;
             }
             let event = match req.body().as_str() {
+                "theme:system" => UiEvent::Theme(None),
+                "theme:light" => UiEvent::Theme(Some(Theme::Light)),
+                "theme:dark" => UiEvent::Theme(Some(Theme::Dark)),
                 "pet:on" => UiEvent::Pet(true),
                 "pet:off" => UiEvent::Pet(false),
                 "autoUpdate" => UiEvent::Check(true),
@@ -215,13 +247,14 @@ fn run() -> Result<(), &'static str> {
                     }
                 }
             }
-            Event::UserEvent(UiEvent::PausePet) => {
+            Event::UserEvent(UiEvent::Theme(theme)) => caption(&window, theme),
+            Event::UserEvent(UiEvent::Interact(action)) => {
                 if let Some(p) = &mut pet {
-                    p.moving = !p.moving;
+                    p.react(action);
                 }
             }
             Event::MainEventsCleared => {
-                if let Some(p) = pet.as_mut().filter(|p| p.moving) {
+                if let Some(p) = pet.as_mut() {
                     p.tick();
                 }
             }
@@ -268,6 +301,9 @@ fn run() -> Result<(), &'static str> {
                 window.request_user_attention(Some(UserAttentionType::Informational))
             }
             Event::UserEvent(UiEvent::Notice(id, done)) => {
+                if let Some(p) = &mut pet {
+                    p.react(pet::Action::Reply(done));
+                }
                 match notify::show(id, done, activation.clone()) {
                     Ok(Some(note)) => {
                         if recent.len() >= 32 {
@@ -308,7 +344,6 @@ fn run() -> Result<(), &'static str> {
         }
         *flow = pet
             .as_ref()
-            .filter(|p| p.moving)
             .map_or(ControlFlow::Wait, |p| ControlFlow::WaitUntil(p.next));
     };
     event_loop.run(handle);

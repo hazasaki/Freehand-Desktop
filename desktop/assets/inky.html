@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:transparent;user-select:none}
+button{display:block;background:none;border:0;padding:0;width:100vw;height:100vh;cursor:grab;touch-action:none}
+button:focus-visible{outline:2px dashed #906aff;outline-offset:-5px;border-radius:40%}
+button:active{cursor:grabbing}
+button>svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+#coat{transform-origin:60px 106px;transition:transform .22s ease-out}
+#body{transform-origin:60px 106px;animation:breathe 3.1s ease-in-out infinite}
+#head{transform-origin:57px 73px;transition:transform .32s cubic-bezier(.3,1.6,.6,1)}
+#face{transition:transform .14s ease-out}
+#tail{transform-origin:80px 97px;animation:swish 3.7s ease-in-out infinite}
+#ear{transform-origin:28px 44px;animation:twitch 7s infinite}
+#eyes{transform-origin:56px 57px;animation:blink 5.3s infinite}
+#left,#right{transform-origin:40px 100px;transition:transform .2s ease}
+#right{transform-origin:74px 100px}
+#snooze,#smile,#hearts,#stars,#o,#z,#pin,#pads{display:none}
+[data-left] #coat{transform:scaleX(-1)}
+[data-left] #badge{transform:translateX(114px) scaleX(-1)}
+[data-pinned] #pin{display:block}
+[data-mood=look] #head{transform:rotate(-7deg) translateY(-3px)}
+[data-mood=look] #ear{animation:twitch 1.3s infinite}
+[data-mood=walk] #body{animation:step .46s ease-in-out infinite}
+[data-mood=walk] #left,[data-mood=walk] #right{animation:paw .46s ease-in-out infinite}
+[data-mood=walk] #right{animation-delay:-.23s}
+[data-mood=walk] #tail{animation-duration:.9s}
+:is([data-mood=wave],[data-mood=cheer]) #right{animation:wave .44s ease-in-out infinite alternate}
+:is([data-mood=wave],[data-mood=cheer]) #pads{display:block}
+:is([data-mood=purr],[data-mood=cheer],[data-mood=sleep]) #eyes,
+:is([data-mood=carry],[data-mood=surprise]) #mouth{display:none}
+:is([data-mood=purr],[data-mood=cheer]) #smile,
+:is([data-mood=carry],[data-mood=surprise]) #o{display:block}
+[data-mood=purr] #head{animation:nuzzle .62s ease-in-out infinite alternate}
+[data-mood=purr] #hearts,[data-mood=cheer] #stars,[data-mood=sleep] #z{display:block;animation:float 1.1s ease-out infinite}
+[data-mood=cheer] #body{animation:hop .65s ease-in-out infinite}
+[data-mood=sleep] #snooze{display:block}
+[data-mood=sleep] #body{animation:nap 3.5s ease-in-out infinite}
+[data-mood=sleep] #head{transform:translate(-1px,14px) rotate(9deg)}
+[data-mood=sleep] #tail{animation-duration:8s}
+[data-mood=carry] #body{animation:dangle .7s ease-in-out infinite alternate;transform-origin:57px 26px}
+[data-mood=carry] #left{transform:rotate(28deg)}
+[data-mood=carry] #right{transform:rotate(-28deg)}
+[data-mood=surprise] #head{transform:translateY(-6px)}
+[data-mood=surprise] #eyes{animation:none;transform:scale(1.12)}
+@keyframes swish{0%,100%{transform:rotate(7deg)}50%{transform:rotate(-21deg)}}
+@keyframes blink{0%,36%,39%,87%,90%,93%,96%,100%{transform:scaleY(1)}37.5%,88.5%,94.5%{transform:scaleY(.06)}}
+@keyframes twitch{0%,67%,74%,81%,100%{transform:none}70%,78%{transform:rotate(-14deg)}}
+@keyframes breathe{50%{transform:scale(1.012,.97)}}
+@keyframes step{25%,75%{transform:translateY(-3px)}50%{transform:rotate(3deg)}}
+@keyframes paw{50%{transform:translate(4px,-6px) rotate(19deg)}}
+@keyframes wave{from{transform:translate(16px,-24px) rotate(20deg)}to{transform:translate(20px,-28px) rotate(56deg)}}
+@keyframes nuzzle{from{transform:rotate(-8deg)}to{transform:rotate(8deg) translateY(3px)}}
+@keyframes hop{0%,100%{transform:scale(1.06,.91)}45%{transform:translateY(-10px) scale(.97,1.03)}}
+@keyframes nap{0%,100%{transform:scale(1.04,.76)}50%{transform:scale(1.02,.80)}}
+@keyframes dangle{from{transform:rotate(-8deg) translateY(-5px)}to{transform:rotate(8deg) translateY(-5px)}}
+@keyframes float{0%{opacity:0;transform:translateY(8px)}28%,66%{opacity:1}100%{opacity:0;transform:translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body data-mood="wave"><button aria-label="Inky. Pet or drag me. Double-click to open Freehand. Right-click to stay." title="Inky · Stroke or drag me · Double-click for Freehand · Right-click to stay">
+<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+ <linearGradient id="fur" x2=".22" y2="1"><stop stop-color="#fffdf3"/><stop offset=".63" stop-color="#fff8ef"/><stop offset="1" stop-color="#d6caef"/></linearGradient>
+ <linearGradient id="paint" x1="0" y1="0" x2=".84" y2="1"><stop stop-color="#ffb648"/><stop offset=".31" stop-color="#ff5081"/><stop offset=".60" stop-color="#ca42d5"/><stop offset=".83" stop-color="#764bff"/><stop offset="1" stop-color="#39bafa"/></linearGradient>
+ <linearGradient id="ink" x2="0" y2="1"><stop stop-color="#464168"/><stop offset="1" stop-color="#201d36"/></linearGradient>
+ <g id="eye"><ellipse rx="7.1" ry="9.7" fill="url(#ink)"/><path d="M-4 5Q0 8 4 5" stroke="#9874eb" stroke-width="2" fill="none"/><circle cx="-2.2" cy="-3.9" r="2.7" fill="white"/><circle cx="2.4" cy=".4" r="1.2" fill="white"/></g>
+ <path id="heart" d="M0 3C-12-4 -3-10 0-5C4-10 11-4 0 3" fill="#ff5383" stroke="#fff1e6" stroke-width="1.3"/>
+ <path id="spark" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8" fill="#ffce51" stroke="#fff4cc" stroke-width="1.4"/>
+</defs>
+<ellipse cx="60" cy="108" rx="39" ry="4.6" fill="#191331" opacity=".23"/>
+<g id="coat" stroke="#2b2444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="url(#fur)">
+ <g id="body">
+  <g id="tail"><path d="M75 90Q94 96 95 76C94 66 104 63 105 57C123 79 106 110 77 104Z" fill="url(#paint)"/><path d="M102 71Q105 69 106 66" stroke="#ffe4ca"/></g>
+  <path d="M36 68Q20 84 29 100Q36 109 57 106Q85 108 87 96Q91 81 76 69Z"/>
+  <path d="M32 73Q29 85 51 90L44 97Q57 99 63 91Q86 86 81 73Z" fill="url(#paint)"/>
+  <g id="head">
+   <path d="M62 34Q79 13 89 19Q96 25 94 51" fill="url(#paint)"/>
+   <path d="M74 35L86 25L88 43" fill="#ffb1be" stroke="none"/>
+   <g id="ear"><path d="M19 50Q14 25 22 18Q29 13 48 33"/><path d="M24 42Q21 21 26 24L40 35" stroke="none" fill="#ffa8ad"/></g>
+   <path d="M24 38Q33 30 44 30Q39 23 43 22Q51 22 57 28Q59 21 64 22L66 30Q79 30 89 40Q105 59 92 73Q84 83 57 83Q24 83 18 70Q9 56 24 38Z"/>
+   <path d="M63 31Q76 32 83 37Q84 45 76 45Q66 44 63 31" fill="url(#paint)" stroke="none"/>
+   <g id="face" stroke-width="2.5" fill="none">
+    <g fill="#ff9bac" opacity=".85" stroke="none"><ellipse cx="30" cy="66" rx="6" ry="3.6"/><ellipse cx="82" cy="66" rx="6" ry="3.6"/></g>
+    <g id="eyes" stroke="none"><use href="#eye" x="39" y="56"/><use href="#eye" x="73" y="56"/></g>
+    <path id="snooze" d="M32 60q6 6 13 0m22 0q6 6 13 0"/>
+    <path id="smile" d="M32 59q6-11 13 0m22 0q6-11 13 0" stroke-width="3.7"/>
+    <path id="mouth" d="M49 65q4 5 7-1q3 6 7 1"/>
+    <ellipse id="o" cx="56" cy="67" rx="3.3" ry="4" fill="#fa828e"/>
+    <path d="M54 61h4l-2 2Z" fill="#2b2444"/>
+   </g>
+  </g>
+  <g id="left"><path d="M32 93Q45 89 46 102Q45 110 32 107Q24 105 32 93Z"/></g>
+  <g id="right"><path d="M68 100Q69 89 81 93Q91 106 80 107Q67 110 68 100Z"/><g id="pads" fill="#f78fa4" stroke="none"><ellipse cx="76" cy="101" rx="4" ry="3"/><circle cx="73" cy="97" r="1.5"/><circle cx="78" cy="96" r="1.5"/></g></g>
+  <g id="badge"><circle cx="57" cy="92" r="10" fill="url(#paint)" stroke-width="2"/><svg x="46" y="81" width="22" height="22" viewBox="0 0 512 512" stroke="none"><path fill="#FFFFFF" d="M144.48 320.96
+Q138.94 322.57 133.89 319.79
+Q128.85 317.01 127.24 311.48
+Q125.63 305.94 128.41 300.89
+Q131.19 295.84 136.72 294.25
+Q159.71 287.53 185.64 270.45
+Q193.69 265.15 201.54 259.19
+Q202.69 239.12 203.73 215.12
+Q203.87 211.9 203.94 210.29
+Q204.02 208.67 204.15 205.64
+Q205.41 177 206.27 162.67
+Q206.36 161.16 206.53 158.1
+Q207.97 132.97 211.33 121.05
+Q217.83 97.98 233.78 85.52
+Q248.19 74.3 266.21 74.92
+Q284.55 75.54 297.68 88.19
+Q307.99 98.12 312.94 114.07
+Q323.08 146.85 302.17 186.96
+Q285.01 219.9 253.16 251.2
+Q252.34 267.19 251.62 278.19
+Q251.18 284.9 250.69 291.29
+Q261.23 287.11 272.76 283.31
+Q316.55 268.9 369.51 261.57
+Q375.21 260.79 379.8 264.26
+Q384.39 267.74 385.18 273.45
+Q385.96 279.15 382.49 283.74
+Q379.01 288.34 373.31 289.13
+Q331.28 294.93 295.25 305.5
+Q269.05 313.18 247.8 322.83
+Q245.44 344.39 242.41 360.93
+Q237.72 386.4 232.21 399.96
+Q225.47 416.56 213.48 426.29
+Q199.06 438.02 181.68 437.02
+Q169.08 436.29 160.13 428.85
+Q146.49 417.55 147.18 396.58
+Q147.71 380.35 156.11 363.72
+Q165.44 345.27 184.68 329.02
+Q190.46 324.14 196.98 319.54
+Q198.11 308.69 199.17 295.02
+Q171.29 313.13 144.48 320.96
+Z
+M255.2 207.55
+Q259.84 201.82 264 196.04
+Q282.02 170.92 287.03 149.53
+Q289.15 140.49 288.54 133.02
+Q287.83 124.41 284.23 116.74
+Q282.29 112.57 279.74 109.78
+Q273.78 103.23 269.15 107.19
+Q263.56 111.97 260.02 128.95
+Q258.63 135.62 257.91 149.5
+Q257.85 150.7 257.81 151.29
+L257.28 161.8
+L256.66 174.53
+Q256.17 184.94 255.28 205.78
+Q255.24 206.7 255.2 207.55
+Z
+M191.14 361.36
+Q182.08 371.78 178.06 383.03
+Q175.58 389.98 175.08 395.73
+Q174.75 399.54 175.44 402.8
+Q176.02 405.52 176.84 406.12
+Q177.11 405.94 177.5 405.54
+Q179.18 403.84 181.07 399.86
+Q183.65 394.4 185.78 386.6
+Q188.27 377.54 191.14 361.36
+Z"/>
+</svg></g>
+ </g>
+</g>
+<g id="hearts"><use href="#heart" transform="translate(33 15) scale(1.45)"/><use href="#heart" x="75" y="21"/></g>
+<g id="stars"><use href="#spark" x="12" y="45"/><use href="#spark" x="102" y="28"/></g>
+<path id="z" d="M79 38h7l-7 8h7M91 23h10L91 34h10" stroke="#8d73fe" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<g id="pin"><circle cx="101" cy="99" r="9" stroke="white" stroke-width="1.6" fill="#514576"/><path d="M99 96v6m4-6v6" stroke="white" stroke-width="2"/></g>
+</svg></button>
+<script>
+const button=document.querySelector('button'), face=document.querySelector('#face');
+const send=msg=>window.ipc.postMessage(msg);
+window.pose=(mood,left,x,y,pinned)=>{
+  const b=document.body;
+  if(b.dataset.mood!==mood)b.dataset.mood=mood;
+  b.toggleAttribute('data-left',left);
+  b.toggleAttribute('data-pinned',pinned);
+  face.style.transform=`translate(${left?-x:x}px,${y}px)`;
+};
+let down=null, strokes=0, last=0;
+button.onpointerdown=e=>{
+  if(e.button!==0 || !e.isPrimary)return;
+  button.setPointerCapture(e.pointerId);
+  down={x:e.screenX,y:e.screenY,dx:e.clientX,dy:e.clientY,drag:false};
+};
+button.onpointermove=e=>{
+  if(down){
+    if(!down.drag && Math.hypot(e.screenX-down.x,e.screenY-down.y)>5){
+      down.drag=true;
+      send(JSON.stringify({grab:[Math.round(down.dx),Math.round(down.dy)]}));
+    }
+  }else if(e.clientY<78 && e.clientY>18 && e.clientX>12 && e.clientX<97){
+    if(e.timeStamp-last>420)strokes=0;
+    last=e.timeStamp;strokes+=Math.min(12,Math.abs(e.movementX));
+    if(strokes>68){send('pet');strokes=0;}
+  }
+};
+button.onlostpointercapture=()=>{if(down?.drag)send('drop');down=null;};
+button.onpointerup=e=>{if(down)send(down.drag?'drop':'pet');down=null;};
+button.ondblclick=()=>send('focus');
+button.oncontextmenu=e=>{e.preventDefault();send('stay')};
+button.onkeydown=e=>{if(e.key==='Enter')send('focus');if(e.key===' ')send('pet');};
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function motion(){send(reduced.matches?'reduce':'normal')}
+reduced.onchange=motion;motion();
+</script></body></html>

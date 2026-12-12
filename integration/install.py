@@ -287,6 +287,8 @@ wb=wb.replace('return jj_panel(cwd, root) if root', 'return jj_panel(cwd, root, 
 start=ui.index('      if (data.jj) {',ui.index('    async git(body, sid)'))
 end=ui.index('      const content = el("div", "git-content"), tabs',start)
 ui=ui[:start]+(HERE/'jj_panel.js.inc').read_text()+ui[end:]
+ui=ui.replace('Click the floating Freehand icon to return to chat. Right-click to pause movement.',
+              'Stroke Inky or drag to move. Double-click to return to chat. Right-click to stay or roam.')
 if 'desktop?.togglePet' not in ui:
     mark='      if (desktop?.checkUpdates) help.push('
     ui=edit(ui,mark,'''      if (desktop?.togglePet) {
@@ -297,7 +299,7 @@ if 'desktop?.togglePet' not in ui:
           auto.textContent=desktop.autoUpdates()?'Disable automatic checks':'Enable automatic checks';
         };
         sync();
-        help.push(card('Desktop companion','Click the floating Freehand icon to return to chat. Right-click to pause movement.',pet));
+        help.push(card('Desktop companion','Stroke Inky or drag to move. Double-click to return to chat. Right-click to stay or roam.',pet));
         help.push(card('Desktop releases','Check GitHub for stable releases at startup. Installation always requires confirmation.',auto));
       }
 '''+mark)

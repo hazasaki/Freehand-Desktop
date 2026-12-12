@@ -32,6 +32,13 @@
     attention: () => window.ipc.postMessage('attention')
   });
   addEventListener('DOMContentLoaded', () => {
+    const root = document.documentElement;
+    const forced = matchMedia('(forced-colors: active)');
+    const syncTheme = () => window.ipc.postMessage('theme:' + (forced.matches ? 'system' : getComputedStyle(root).colorScheme));
+    forced.addEventListener('change', syncTheme);
+    new MutationObserver(syncTheme).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme);
+    syncTheme();
     if (window.freehandDesktop.petEnabled()) window.ipc.postMessage('pet:on');
     if (window.freehandDesktop.autoUpdates()) window.ipc.postMessage('autoUpdate');
   }, {once:true});
