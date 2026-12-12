@@ -224,6 +224,35 @@ if 'summary?.jj' not in panels:
     const vcsTab = document.querySelector('.drawer-tabs [data-panel="git"]');
     if (vcsTab) vcsTab.textContent = summary?.jj ? 'Jujutsu' : 'Git';''')
     panels=edit(panels,'git: Boolean(summary?.repo)', 'git: Boolean(summary?.jj || summary?.repo)')
+if 'def model_usage_rows(' not in wb:
+    mark = 'class WorkbenchError(ValueError):'
+    wb=edit(wb,mark,(HERE/'model_usage.py.inc').read_text()+'\n\n'+mark)
+    mark='                c = self.hub.controllers.get(s["id"])'
+    wb=edit(wb,mark,'''                if action == "usage":
+                    rows.extend(model_usage_rows(s, row))
+                    continue
+'''+mark)
+    compile(wb,'workbench.py','exec')
+if 'fh-model-header' not in ui:
+    def replace_section(source, start, end, body):
+        i=source.index(start); j=source.index(end,i)
+        return source[:i]+body+source[j:]
+    ui=edit(ui,'function modelRing(models, cost) {','''function modelRing(models, cost, byTokens) {
+    const amount = n => byTokens ? n.toLocaleString() : money(n);''')
+    ui=edit(ui,'centre(money(cost), tr(`','centre(byTokens ? new Intl.NumberFormat(undefined,{notation:"compact",maximumFractionDigits:2}).format(cost) : money(cost), tr(`')
+    ui=edit(ui,'m.cost > 0 || m.priced ? money(m.cost)', 'byTokens || m.cost > 0 || m.priced ? amount(m.cost)')
+    ui=edit(ui,'      line.title = name || "";', '''      const detail = `${m.tokens.toLocaleString()} tokens`;
+      if (!byTokens) what.lastChild.textContent += " · " + detail;
+      if (m.partial) what.lastChild.textContent += m.priced ? " · Partial price" : " · No price";
+      line.title = [name, detail].filter(Boolean).join(" · ");''')
+    ui=edit(ui,'d.getDate() - 7 * (back + 1)', 'd.getDate() - 7 * (back + 1) + 1')
+    ui=edit(ui,'const cost = found.reduce((n, s)', 'const conversations = new Set(found.map(s => s.id)).size;\n        const cost = found.reduce((n, s)')
+    ui=edit(ui,'found.length.toLocaleString()', 'conversations.toLocaleString()')
+    ui=edit(ui,'found.length ? money(cost / found.length)', 'conversations ? money(cost / conversations)')
+    ui=edit(ui,'"usage-empty", onPlan() ?', '"usage-empty", found.some(s => s.cost_known === false) ? "No price reported for these calls. See tokens below." : onPlan() ?')
+    ui=replace_section(ui,'        const models = new Map();\n        for (const s of found)', '      };\n      // asked apart', (HERE/'model_breakdown.js.inc').read_text())
+    ui=replace_section(ui,'        text(tr("A conversation counts in the period','    },\n    async trash(body)', '''        text("Calls are grouped by their recorded model and date. A conversation can use more than one model.", "lede fine-print"));
+'''+(HERE/'model_usage.js.inc').read_text())
 changes.update({'workbench.py':wb, 'web/workbench.js':ui, 'web/panels.js':panels})
 for name in ['swarm.js','swarm.css','media.js','usage.js','usage.css']:
     path=root/'web'/name

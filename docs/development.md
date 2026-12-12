@@ -49,6 +49,7 @@ Swarm uses `@-` in `.jj` projects (including colocated Git repos), otherwise `HE
 - **Workspaces are not security sandboxes.** Agents run commands with your OS permissions. Use trusted projects and tasks. Keep the FreeHand service on loopback. All messages are visible to the run. Don't put secrets in briefs, screenshots, logs or issues.
 - A token budget is a soft gate between workers, not a hard billing cap. Automatic repair is off by default. Pause may not suspend detached tools or in-flight requests. Stop does not erase unfinished work.
 - Select a video or audio link in chat or a media file in **Files** to play it in the sidebar. Playback streams byte ranges using a renewable, session- and file-specific ticket. It does not copy workspace files into the chat. Codec support depends on WebView2 or your browser; try H.264/AAC MP4 or WebM. Use **File actions → Open with default app** for other codecs, or **Show in folder**. On WSL these actions use Windows file associations and Explorer.
+- **Settings → Usage → By model** refreshes every 10 seconds while visible. The model and date come from each recorded call, not the last model selected. The Tokens view includes input and output, including cached input; Cost shows only known prices. Session summaries are used for missing or incomplete journals. These are local estimates, not subscription charges.
 - Local run data lives under `${XDG_STATE_HOME:-~/.local/state}/freehand-tree`. Review pending changes and preserve wanted commits before removing workspaces. Uploaded media is stored in the FreeHand session folder, up to 2 GiB per file. A local file path does not imply a model can understand the file.
 
 ## Verify or uninstall
@@ -60,6 +61,7 @@ cargo test --locked
 python3 tests/freehand_smoke.py "$(command -v freehand-tree)"
 TEST_JJ=1 python3 tests/freehand_smoke.py "$(command -v freehand-tree)"
 "$(uv tool dir)/freehand-ai/bin/python" tests/media_web.py
+"$(uv tool dir)/freehand-ai/bin/python" tests/model_usage.py
 ```
 
 The smoke tests run two FreeHand sessions against a local simulated provider. The media test requires the adapter. To remove the adapter, finish active jobs and reinstall a clean upstream package (`uv tool install --force 'freehand-ai==0.1.5'`). Remove only the Swarm skill you installed, then `cargo uninstall freehand-tree`. Desktop shortcuts and the Windows executable are per-user; remove those separately. Do not delete your FreeHand sessions or workspaces as part of uninstalling.

@@ -13,3 +13,7 @@
 .fh-limit + .fh-limit { border-left:1px solid var(--hair); padding-left:7px; }
 .fh-usage + #hint { padding-top:0; min-height:18px; }
 @media (prefers-reduced-motion:no-preference) { .fh-track > span { transition:width .25s ease-out; } }
+.fh-usage-refresh,.fh-model-header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fh-usage-refresh{justify-content:flex-end;margin:0 0 12px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.fh-model-header{justify-content:space-between;margin:26px 0 12px}
+dialog.settings .fh-model-header h3{margin:0}
